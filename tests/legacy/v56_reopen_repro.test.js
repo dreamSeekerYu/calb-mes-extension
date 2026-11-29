@@ -6,8 +6,8 @@ const path = require('path');
 const fs = require('fs');
 const puppeteer = require('puppeteer-core');
 
-const EXT_DIR = path.resolve(__dirname, '../..');
-const SHOT_DIR = path.resolve(__dirname, '..', '回归测试截图');
+const EXT_DIR = require('./_stage').extDir();
+const SHOT_DIR = path.resolve(__dirname, '..', '_artifacts');
 if (!fs.existsSync(SHOT_DIR)) fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 function isGreen(r,g,b){return g>140 && r<120 && b<140;}

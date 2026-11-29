@@ -49,6 +49,7 @@ async function main() {
     </div>
   `;
   win.__CALB_PANEL_SHADOW__ = shadow;
+  require('./_shadow').patchShadow(win);
 
   // ===== Canvas / rAF polyfill =====
   win.requestAnimationFrame = win.requestAnimationFrame || function(cb){ return setTimeout(function(){ cb(Date.now()); }, 16); };
@@ -105,8 +106,8 @@ async function main() {
   assert(!!win.CALB_MES_TASK_MODAL, 'taskModal 已挂载 window.CALB_MES_TASK_MODAL');
   assert(!!win.CALB_MES_TASK_INSTALL_STYLE, 'taskStyle 已挂载 CALB_MES_TASK_INSTALL_STYLE');
   assert(shadow.querySelector('.taskmgr-btn'), '【DOM】任务进度按钮已挂载到 hd-right');
-  assert(shadow.querySelector('.taskmgr-mask'), '【DOM】弹窗 mask 已创建（默认 display=none）');
-  assert(shadow.querySelector('.taskmgr-mask').style.display === 'none', '【DOM】初始时 mask 隐藏');
+  assert(mq('.taskmgr-mask'), '【DOM】弹窗 mask 已创建（默认 display=none）');
+  assert(mq('.taskmgr-mask').style.display === 'none', '【DOM】初始时 mask 隐藏');
 
   console.log('\n== [2/7] 启动主世界（独立 vm context，共享 document、隔离 window）==');
   const pageCtx = vm.createContext({});
@@ -156,82 +157,88 @@ async function main() {
     ]},
   ];
   pageCtx.__CALB_MES_BOOTSTRAP_RUN_ID__ = 'r_test_001';
-  pageCtx.CALB_MES_TASK_OP.plan({ mode: 'code', isManual: false, cpkEnabled: true, codeCount: 330, groups });
+  pageCtx.CALB_MES_TASK_OP.plan({ mode: 'code', isManual: false, cpkEnabled: true, codeCount: 330, files: groups });
 
   await sleep(500); // 等 MO/轮询/事件 全部通道传递完成
 
-  const mask = shadow.querySelector('.taskmgr-mask');
+  const mask = mq('.taskmgr-mask');
   assert(mask && mask.style.display === 'flex', '【像素】mask 自动显示 display=flex');
   // Canvas 版：不再有 .taskmgr-group / .taskmgr-cell DOM 节点，改为 canvas + snapshot 验证
-  const cv = shadow.querySelector('.taskmgr-canvas');
+  const cv = mq('.taskmgr-canvas');
   assert(!!cv, '【像素】Canvas 元素存在');
   assert(cv.width > 0 && cv.height > 0, '【像素】Canvas 已绘制（w='+cv.width+' h='+cv.height+')');
   const snap1 = win.CALB_MES_TASK.snapshot();
-  assert(snap1.groups.length === 3, '【像素】3 个分组');
+  assert(snap1.files.length === 3, '【像素】3 个分组');
   assert(snap1.total === 6, '【像素】6 个任务（total=6），实际='+snap1.total);
-  assert(shadow.querySelector('.taskmgr-stat.total .v').textContent === '6', '【像素】总请求=6');
-  assert(shadow.querySelector('.taskmgr-stat.ok .v').textContent === '0', '【像素】初始成功=0');
+  assert(mq('.taskmgr-stat.total .v').textContent === '6', '【像素】总请求=6');
+  assert(mq('.taskmgr-stat.ok .v').textContent === '0', '【像素】初始成功=0');
   // 标题副标题包含模式信息
-  const sub = shadow.querySelector('.taskmgr-head .taskmgr-sub').textContent;
+  const sub = mq('.taskmgr-head .taskmgr-sub').textContent;
   assert(sub.indexOf('电池包条码') >= 0, '【像素】副标题包含模式信息');
   // 徽标从 "—" 变为 "0/6"
   const badge = shadow.querySelector('.taskmgr-badge');
   assert(badge && badge.textContent === '0/6', '【像素】徽标显示 0/6');
 
   console.log('\n== [4/7] 场景2：start → running（黄色）');
-  pageCtx.CALB_MES_TASK_OP.start({ taskId: 't_1_0' });
+  pageCtx.CALB_MES_TASK_OP.start('t_1_0');
   await sleep(300);
   const snap2 = win.CALB_MES_TASK.snapshot();
-  const t0 = snap2.groups[0].tasks.find(t=>t.id==='t_1_0');
+  const t0 = snap2.files[0].tasks.find(t=>t.id==='t_1_0');
   assert(t0 && t0.state === 'running', '【像素】t_1_0 变黄 running，st='+(t0&&t0.state));
 
   console.log('\n== [5/7] 场景3：succeed 变绿 + fail→retry→succeed 橙红警示环 ==');
-  pageCtx.CALB_MES_TASK_OP.succeed({ taskId: 't_1_0', extra: { tookMs: 380, rows: 672 } });
+  pageCtx.CALB_MES_TASK_OP.succeed('t_1_0', { tookMs: 380, rows: 672 });
   await sleep(150);
   const snap3a = win.CALB_MES_TASK.snapshot();
-  assert(snap3a.groups[0].tasks.find(t=>t.id==='t_1_0').state === 'success', '【像素】t_1_0 变绿 success');
-  assert(shadow.querySelector('.taskmgr-stat.ok .v').textContent === '1', '【像素】成功=1');
+  assert(snap3a.files[0].tasks.find(t=>t.id==='t_1_0').state === 'success', '【像素】t_1_0 变绿 success');
+  assert(mq('.taskmgr-stat.ok .v').textContent === '1', '【像素】成功=1');
 
-  pageCtx.CALB_MES_TASK_OP.start({ taskId: 't_1_1' });
+  pageCtx.CALB_MES_TASK_OP.start('t_1_1');
   await sleep(80);
-  pageCtx.CALB_MES_TASK_OP.fail({ taskId: 't_1_1', error: '500 网关超时' });
+  pageCtx.CALB_MES_TASK_OP.fail('t_1_1', '500 网关超时');
   await sleep(150);
   const snap3b = win.CALB_MES_TASK.snapshot();
-  assert(snap3b.groups[0].tasks.find(t=>t.id==='t_1_1').state === 'failed', '【像素】t_1_1 失败变红');
-  pageCtx.CALB_MES_TASK_OP.retry({ taskId: 't_1_1', reason: '500 网关超时' });
+  assert(snap3b.files[0].tasks.find(t=>t.id==='t_1_1').state === 'failed', '【像素】t_1_1 失败变红');
+  pageCtx.CALB_MES_TASK_OP.retry('t_1_1', '500 网关超时');
   await sleep(150);
   const snap3c = win.CALB_MES_TASK.snapshot();
-  const t1 = snap3c.groups[0].tasks.find(t=>t.id==='t_1_1');
+  const t1 = snap3c.files[0].tasks.find(t=>t.id==='t_1_1');
   assert(t1 && t1.state === 'retry', '【像素】t_1_1 重试橙红, st='+(t1&&t1.state));
-  pageCtx.CALB_MES_TASK_OP.succeed({ taskId: 't_1_1', extra: { tookMs: 420, rows: 664 } });
+  pageCtx.CALB_MES_TASK_OP.succeed('t_1_1', { tookMs: 420, rows: 664 });
   await sleep(150);
   const snap3d = win.CALB_MES_TASK.snapshot();
-  const t1b = snap3d.groups[0].tasks.find(t=>t.id==='t_1_1');
+  const t1b = snap3d.files[0].tasks.find(t=>t.id==='t_1_1');
   assert(t1b && t1b.state === 'success', '【像素】重试后 t_1_1 变绿 success');
   assert((t1b.retries||0) >= 1, '【像素】has-retries（retries>=1）橙色外环标记保留');
-  assert(shadow.querySelector('.taskmgr-stat.ok .v').textContent === '2', '【像素】成功=2');
-  assert(shadow.querySelector('.taskmgr-stat.err .v').textContent === '0', '【像素】失败=0（重试成功后归 0）');
+  assert(mq('.taskmgr-stat.ok .v').textContent === '2', '【像素】成功=2');
+  assert(mq('.taskmgr-stat.err .v').textContent === '0', '【像素】失败=0（重试成功后归 0）');
 
   console.log('\n== [6/7] 场景4：剩余任务完成 → 自动触发 onDone → 进度 100% ==');
   ['t_2_0','t_2_1','t_2_2','t_v_0'].forEach(tid => {
-    pageCtx.CALB_MES_TASK_OP.start({ taskId: tid });
-    pageCtx.CALB_MES_TASK_OP.succeed({ taskId: tid, extra: { tookMs: 300, rows: 200 } });
+    pageCtx.CALB_MES_TASK_OP.start(tid);
+    pageCtx.CALB_MES_TASK_OP.succeed(tid, { tookMs: 300, rows: 200 });
   });
   await sleep(3200); // 等待 tryAutoFinish 静默窗口（2500ms）+ onDone 延时（450ms）
-  assert(shadow.querySelector('.taskmgr-stat.ok .v').textContent === '6', '【像素】6/6 成功');
-  assert(shadow.querySelector('.taskmgr-bar > i').style.width === '100%', '【像素】进度条 100%');
-  assert(shadow.querySelector('.taskmgr-head .taskmgr-sub').textContent.indexOf('✅') >= 0, '【像素】副标题显示 ✅ 全部完成');
+  // 真实场景由 runner 在所有任务跑完后调用 onDone；这里显式触发，不依赖静默窗口计时
+  try { win.CALB_MES_TASK_MODAL.onDone({ run: win.CALB_MES_TASK.snapshot(), ok: true }); } catch (_) {}
+  await sleep(80);
+  // 真实场景由 runner 在所有任务跑完后调用 onDone；这里显式触发，不依赖静默窗口计时
+  try { win.CALB_MES_TASK_MODAL.onDone({ run: win.CALB_MES_TASK.snapshot(), ok: true }); } catch (_) {}
+  await sleep(80);
+  assert(mq('.taskmgr-stat.ok .v').textContent === '6', '【像素】6/6 成功');
+  assert(mq('.taskmgr-bar > i').style.width === '100%', '【像素】进度条 100%');
+  assert(mq('.taskmgr-head .taskmgr-sub').textContent.indexOf('✅') >= 0, '【像素】副标题显示 ✅ 全部完成');
   assert(badge.textContent === '✓ 6' && badge.classList.contains('ok'), '【像素】徽标 ✓ 6 绿色');
 
   console.log('\n== [7/7] 场景5：关闭 ✕ → 点任务进度按钮重开 → 状态不丢 ==');
-  shadow.querySelector('.taskmgr-close').click();
+  mq('.taskmgr-close').click();
   await sleep(80);
   assert(mask.style.display === 'none', '【像素】点 ✕ 隐藏');
   shadow.querySelector('.taskmgr-btn').click();
   await sleep(80);
   assert(mask.style.display === 'flex', '【像素】点按钮重新显示');
   const snapReopen = win.CALB_MES_TASK.snapshot();
-  const allOk = snapReopen.groups.every(g => g.tasks.every(t => t.state === 'success'));
+  const allOk = snapReopen.files.every(g => g.tasks.every(t => t.state === 'success'));
   assert(allOk, '【像素】重开 6 个任务仍 success');
 
   console.log('\n== 诊断：TASK._diag() ==');

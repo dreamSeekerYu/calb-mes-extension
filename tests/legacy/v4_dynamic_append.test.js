@@ -12,6 +12,8 @@
  * ================================================================ */
 'use strict';
 
+const path = require('path');
+
 process.env.CALB_EXT_DIR = process.env.CALB_EXT_DIR
     || path.resolve(__dirname, '../..');
 

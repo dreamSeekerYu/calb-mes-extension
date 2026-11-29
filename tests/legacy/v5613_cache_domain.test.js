@@ -23,7 +23,7 @@ const fs = require('fs');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXT = path.resolve(process.argv[2] || path.join(ROOT, '../..'));
+const EXT = require('./_stage').extDir();
 const SRC = path.join(EXT, 'core', 'utils.js');
 
 const TAG_CACHE = 'calb_tag_id_cache';
@@ -135,7 +135,7 @@ const store = {};
   const total = Object.keys(checks).length;
   const passed = Object.values(checks).filter(Boolean).length;
   const report = { tag: 'v5613缓存域名', ext: path.basename(EXT), passed, total, checks, detail };
-  const outFile = path.join(ROOT, '回归测试截图', 'v5613_cache_domain_report.json');
+  const outFile = path.join(ROOT, '_artifacts', 'v5613_cache_domain_report.json');
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
   fs.writeFileSync(outFile, JSON.stringify(report, null, 2));
 

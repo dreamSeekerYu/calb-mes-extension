@@ -3,7 +3,7 @@ const path = require('path');
 const { execSync, execFileSync } = require('child_process');
 
 const ROOT = '/home/user/workspace/9140018430646251820';
-const EXT = path.join(ROOT, '../..');
+const EXT = require('./_stage').extDir();
 
 // chrome 启动
 const CDP = require('/opt/cdp-connector');

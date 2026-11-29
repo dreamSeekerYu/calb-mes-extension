@@ -14,8 +14,8 @@ const http = require('http');
 const path = require('path');
 const fs = require('fs');
 
-const EXT_DIR = process.env.CALB_EXT_DIR || path.resolve(__dirname, '../..');
-const SCREEN  = path.resolve(__dirname, '回归测试截图', 'v5617_fullreg');
+const EXT_DIR = require('./_stage').extDir();
+const SCREEN  = path.resolve(__dirname, '_artifacts', 'v5617_fullreg');
 const REPORT  = path.resolve(SCREEN, 'v5617_dom_report.json');
 fs.mkdirSync(SCREEN, { recursive: true });
 
@@ -36,7 +36,7 @@ function fail(id,e){ record(id,false,e && (e.stack||e.message||String(e))); }
     '--no-sandbox', '--disable-dev-shm-usage',
     '--disable-gpu', '--enable-unsafe-extension-debugging',
   ];
-  const userData = path.resolve(SCREEN, 'chrome-profile');
+  const userData = require('./_tmp').tempDir('v5617-fullreg-pup');
   fs.rmSync(userData, { recursive:true, force:true });
   const browser = await puppeteer.launch({
     executablePath: '/usr/bin/google-chrome',

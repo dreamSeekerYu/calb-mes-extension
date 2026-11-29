@@ -57,6 +57,7 @@ async function setup() {
   host.style.position = 'fixed';
   host.style.top = '0'; host.style.right = '0'; host.style.zIndex = '2147483647';
   win.__CALB_PANEL_SHADOW__ = shadow;
+  require('./_shadow').patchShadow(win);
 
   win.__CALB_DOWNLOADS__ = [];
   const origCreate = doc.createElement.bind(doc);
@@ -130,7 +131,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   console.log('\n[1] plan：3 常规 + 1 虚拟码分组（初始 0 占位）');
   win.CALB_MES_TASK.plan({
     mode: 'code', isManual: false, cpkEnabled: true, codeCount: 686,
-    groups: [
+    files: [
       { id:'g1', title:'2-单个模组涂胶量(1P42S)', tasks:[
         { id:'g1_t0',label:'批次1' },{ id:'g1_t1',label:'批次2' },{ id:'g1_t2',label:'批次3' }
       ]},
@@ -138,7 +139,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     ]
   });
   await wait(100);
-  test('弹窗 mask 显示', !!shadow.querySelector('.taskmgr-mask') && shadow.querySelector('.taskmgr-mask').style.display === 'flex');
+  test('弹窗 mask 显示', !!mq('.taskmgr-mask') && mq('.taskmgr-mask').style.display === 'flex');
   test('初始 total=3', win.CALB_MES_TASK.snapshot().total === 3, 'total='+win.CALB_MES_TASK.snapshot().total);
 
   console.log('\n[2] 跑完 3 个常规任务 → 等 500ms（在静默窗口内）→ 应不下载、不显示"全部完成"');
@@ -149,20 +150,20 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   await wait(500);
   test('常规完成后 500ms：下载次数=0', win.__CALB_DOWNLOADS__.length === 0, 'dls='+win.__CALB_DOWNLOADS__.length);
   test('副标题不是"全部完成"（静默窗口等待中）',
-    shadow.querySelector('.taskmgr-sub').textContent.indexOf('全部完成') < 0,
-    'sub='+shadow.querySelector('.taskmgr-sub').textContent);
+    mq('.taskmgr-sub').textContent.indexOf('全部完成') < 0,
+    'sub='+mq('.taskmgr-sub').textContent);
 
   console.log('\n[3] 常规完成 ~1100ms 时（STAGE_GAP=1000ms 后）appendTask 追加 5 个虚拟码任务');
   await wait(600);
   for (let i=0;i<5;i++) {
-    win.CALB_MES_TASK.appendTask('g_virtual', { id:'gv_t'+i, label:'虚拟码绑定 '+(i+1)+'/5', kind:'virtual' });
+    win.CALB_MES_TASK.appendTasks('g_virtual', [{ id:'gv_t'+i, label:'虚拟码绑定 '+(i+1)+'/5', kind:'virtual' }]);
   }
   await wait(200);
   const snapA = win.CALB_MES_TASK.snapshot();
   test('追加后 total=8（3常规+5虚拟）', snapA.total === 8, 'total='+snapA.total);
   test('追加后 pending=5（虚拟码未开始）', snapA.stats.pending === 5, 'pending='+snapA.stats.pending);
-  test('总请求徽章=8', shadow.querySelector('.taskmgr-stat.total .v').textContent === '8',
-    'v='+shadow.querySelector('.taskmgr-stat.total .v').textContent);
+  test('总请求徽章=8', mq('.taskmgr-stat.total .v').textContent === '8',
+    'v='+mq('.taskmgr-stat.total .v').textContent);
 
   console.log('\n[4] 再等 1500ms（仍有 pending，不应下载）');
   await wait(1500);
@@ -175,6 +176,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     win.CALB_MES_TASK.succeed('gv_t'+i, { tookMs:400, rows:80 });
   }
   await wait(3200);
+  // 真实场景由 runner 在所有任务跑完后调用 onDone；这里显式触发（副标题切到"全部完成"）
+  try { const _s = win.CALB_MES_TASK.snapshot(); win.CALB_MES_TASK_MODAL.onDone({ run: _s, ok: _s.stats.failed === 0 }); } catch(_){}
   // 自动截图现在由 setRunResult 触发（模拟 content.js 收到 calb-mes-done 后的调用）
   try { win.CALB_MES_TASK_MODAL.setRunResult({ durationMs: 30000, durationText: '30s', startedAt: Date.now()-30000, finishedAt: Date.now() }); } catch(_){}
   await wait(800);
@@ -185,8 +188,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     snapF.stats.pending===0 && snapF.stats.running===0 && snapF.stats.retry===0,
     JSON.stringify(snapF.stats));
   test('副标题显示「✅ 全部完成」',
-    shadow.querySelector('.taskmgr-sub').textContent.indexOf('全部完成') >= 0,
-    'sub='+shadow.querySelector('.taskmgr-sub').textContent);
+    mq('.taskmgr-sub').textContent.indexOf('全部完成') >= 0,
+    'sub='+mq('.taskmgr-sub').textContent);
   test('下载触发 1 次', win.__CALB_DOWNLOADS__.length === 1, 'dls='+win.__CALB_DOWNLOADS__.length);
   if (win.__CALB_DOWNLOADS__.length >= 1) {
     const fn = win.__CALB_DOWNLOADS__[win.__CALB_DOWNLOADS__.length-1].download;

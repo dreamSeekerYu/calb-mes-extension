@@ -10,7 +10,7 @@ const http = require('http');
 const puppeteer = require('puppeteer-core');
 
 const ROOT = path.resolve(__dirname, '..');
-const SHOT = path.join(ROOT, '回归测试截图');
+const SHOT = path.join(ROOT, '_artifacts');
 fs.mkdirSync(SHOT, { recursive: true });
 const PORT = 18925;
 const sleep = ms => new Promise(r=>setTimeout(r,ms));
@@ -128,8 +128,8 @@ async function runVersion(extDir, tag) {
 }
 
 (async()=>{
-  const oldStat=await runVersion(path.join(ROOT,'../..'),'v569');
-  const newStat=await runVersion(path.join(ROOT,'../..'),'v5612');
+  const oldStat=await runVersion(require('./_stage').extDir(),'current-a');
+  const newStat=await runVersion(require('./_stage').extDir(),'current-b');
   console.log('===== v5.6.9（修复前）像素分析 =====');
   console.log(JSON.stringify(oldStat,null,2));
   console.log('===== v5.6.12（修复后）像素分析 =====');

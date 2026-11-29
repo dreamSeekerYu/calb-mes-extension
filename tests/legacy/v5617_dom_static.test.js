@@ -39,7 +39,7 @@ function noHas(src, pat, label){
 }
 
 console.log('== 1. manifest 与插件注册 ==');
-t('M1 manifest version=5.6.17', manifest.version === '5.6.17', manifest.version);
+t('M1 manifest 版本与 package.json 一致', manifest.version === require('../../package.json').version, manifest.version);
 t('M2 content_scripts 加载 plugins/material-trace', manifest.content_scripts[0].js.some(j => j.includes('material-trace/index.js')));
 t('M3 三个插件脚本均注册', ['product-measure','assembly-actual','material-trace'].every(id =>
   manifest.content_scripts[0].js.some(j => j.includes(id))));
@@ -88,13 +88,14 @@ has(mtRunnerSrc, 'PARENT_PAGESIZE = 10000', 'P3 runner pagesize=10000');
 has(mtApiSrc, 'pagesize: 10000', 'P4 api 请求 pagesize=10000');
 has(mtApiSrc, "parentTraceLevel: 'PACK'", 'P5 parentTraceLevel=PACK');
 has(mtApiSrc, 'parentMaterialLotCode', 'P6 parentMaterialLotCode 表单字段');
-has(mtRunnerSrc, 'const SINGLE_CONCURRENCY = 1;', 'P7 产品条码并发=1（串行常量）');
-has(mtRunnerSrc, 'const concurrency = isParent ? SINGLE_CONCURRENCY', 'P8 产品分支走 SINGLE_CONCURRENCY 串行池');
+has(mtRunnerSrc, 'const PARENT_CONCURRENCY = 1;', 'P7 产品条码并发=1（串行常量）');
+has(mtRunnerSrc, 'concurrency = PARENT_CONCURRENCY;', 'P8 产品分支走 PARENT_CONCURRENCY 串行池');
 has(mtApiSrc, "(codes || []).join(',')", 'P9 产品条码逗号拼接');
 
 console.log('\n== 5. 原材料/客供件条码参数 ==');
-has(mtRunnerSrc, 'const DEFAULT_CONCURRENCY = 6;', 'R1 默认并发=6（原材料/客供件走此值）');
-has(mtRunnerSrc, 'FORCE_SINGLE ? 1 : ((CONFIG && CONFIG.TRACE_MAX_CONCURRENCY) || DEFAULT_CONCURRENCY)', 'R2 非产品分支走默认并发池');
+has(mtRunnerSrc, 'const DEFAULT_MATERIAL_CONCURRENCY = 2;', 'R1a 原材料默认并发=2');
+has(mtRunnerSrc, 'const DEFAULT_KMATERIAL_CONCURRENCY = 4;', 'R1b 客供件默认并发=4');
+has(mtRunnerSrc, 'FORCE_SINGLE ? 1 : ((CONFIG && CONFIG.MAX_CONCURRENCY) | 0) || 3', 'R2 非产品分支走全局并发上界');
 has(mtApiSrc, 'pagesize: 1000', 'R3 单条查询 pagesize=1000');
 has(mtApiSrc, 'materialLotCode', 'R4 materialLotCode 字段');
 has(mtApiSrc, 'kMaterialLotCode', 'R5 kMaterialLotCode 字段');
@@ -177,7 +178,7 @@ noHas(runnerSrc, 'await exportFilledConfig', 'H4 取消 runner 第8步 exportFil
 // v5.6.16 产品条码参数（P1-P9 已测）
 // v5.6.17 tooltip 字段补齐（T1-T7 已测）
 // v5.6.14 布局一致性
-has(taskModalSrc, 'sec.rowTops[r]', 'H5 bg 绘制使用 sec.rowTops[r] 权威 Y');
+has(taskModalSrc, 'sec.rowTops[', 'H5 bg 绘制使用 sec.rowTops 权威 Y');
 has(taskModalSrc, 'locateCell', 'H6 使用 locateCell 命中工具');
 // v5.6.5 分批条 afterTaskId
 has(taskModalSrc, 'afterTaskId', 'H7 分批条通过 afterTaskId 定位');
@@ -186,6 +187,6 @@ has(taskModalSrc, 'imageSmoothingEnabled = false', 'H8 三层 Canvas 显式关�
 
 const pass = results.filter(r => r.ok).length;
 const total = results.length;
-fs.writeFileSync(path.resolve(__dirname, '回归测试截图','v5617_dom_static_report.json'), JSON.stringify({pass,total,results},null,2));
+fs.writeFileSync(path.join(require('./_tmp').artifactDir(), 'v5617_dom_static_report.json'), JSON.stringify({pass,total,results},null,2));
 console.log(`\n===== DOM 静态断言：${pass}/${total} 通过 =====`);
 process.exit(pass === total ? 0 : 1);

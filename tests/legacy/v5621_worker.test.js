@@ -5,7 +5,7 @@ const http = require('http');
 const puppeteer = require('puppeteer-core');
 
 const ROOT = '/home/user/workspace/9140018430646251820';
-const EXT = process.argv[2] ? path.resolve(process.argv[2]) : path.join(ROOT, '../..');
+const EXT = require('./_stage').extDir();
 const PORT = 19040;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -16,7 +16,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     });
     await new Promise(r => srv.listen(PORT, '127.0.0.1', r));
 
-    const udd = path.join(ROOT, '.pp_worker');
+    const udd = require('./_tmp').tempDir('v5621-worker');
     fs.rmSync(udd, { recursive: true, force: true });
 
     const browser = await puppeteer.launch({

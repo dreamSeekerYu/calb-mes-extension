@@ -16,7 +16,7 @@ const path = require('path');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXT = path.resolve(process.argv[2] || path.join(ROOT, '../..'));
+const EXT = path.resolve(process.argv[2] || path.resolve(__dirname, '../..'));
 const MAX_RETRY = 3;
 
 function makeEnv(fetchImpl) {

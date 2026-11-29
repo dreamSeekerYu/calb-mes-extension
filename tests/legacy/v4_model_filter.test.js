@@ -144,8 +144,11 @@ T('A8【复刻现场】同一编号下 5 个型号各挂多个采集编码、本
     const pts = env.win.CALB_MES_RUNTIME.buildPoints();
     const models = Array.from(new Set(pts.measurePoints.map(p => p.model)));
     assert.deepStrictEqual(models, ['5510'], '只应保留 5510，实际=' + JSON.stringify(models));
-    assert.strictEqual(pts.measurePoints.length, 4, '5510 的 4 个采集编码各一个文件，实际=' + pts.measurePoints.length);
-    assert.ok(pts.measurePoints.every(p => /^5510_ZJL/.test(p.codes[0].code)), '文件都应属于 5510 的编码');
+    // v5.6.x：同一 (编号, 型号) 下的多个采集编码合并为一个文件（一次请求查多码），
+    // 因此 5510 的 4 个采集编码 → 1 个文件，而不是 4 个文件。
+    assert.strictEqual(pts.measurePoints.length, 1, '5510 的 4 个采集编码应合并为 1 个文件，实际=' + pts.measurePoints.length);
+    assert.strictEqual(pts.measurePoints[0].codes.length, 4, '该文件应包含 5510 的 4 个采集编码，实际=' + pts.measurePoints[0].codes.length);
+    assert.ok(pts.measurePoints[0].codes.every(c => /^5510_ZJL/.test(c.code)), '文件都应属于 5510 的编码');
 });
 
 /* ================================================================

@@ -15,8 +15,8 @@ const { chromium } = require('playwright');
 const path = require('path');
 const fs = require('fs');
 
-const EXT_DIR = path.resolve(__dirname, '../..');
-const SCREEN = path.resolve(__dirname, '回归测试截图', 'v5617_fullreg');
+const EXT_DIR = require('./_stage').extDir();
+const SCREEN = path.resolve(__dirname, '_artifacts', 'v5617_fullreg');
 const REPORT = path.resolve(SCREEN, 'v5617_dom_report.json');
 fs.mkdirSync(SCREEN, { recursive: true });
 
@@ -32,7 +32,7 @@ function fail(id, e) { record(id, false, e && (e.stack || e.message || String(e)
 function text(el) { return el && (el.textContent || '').replace(/\s+/g, ' ').trim(); }
 
 (async () => {
-  const userData = path.resolve(SCREEN, 'chrome-profile');
+  const userData = require('./_tmp').tempDir('v5617-fullreg');
   fs.rmSync(userData, { recursive: true, force: true });
   const ctx = await chromium.launchPersistentContext(userData, {
     headless: true,

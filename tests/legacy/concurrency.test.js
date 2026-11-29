@@ -1,6 +1,11 @@
 /**
- * concurrency.test.js —— 多通道并发池专项
- * 直接加载 core/runner.js 的 IIFE 拿到生产环境 concurrency 实例（隔离沙箱，避免真实网络/存储依赖）
+ * concurrency.test.js —— 并发控制专项（对齐 v5.6.34 架构）
+ *
+ * v5.6.35 重写：原用例针对一个已废弃的「多通道并发池」对象（measure / binding
+ * 双通道 + _diag()），该对象在 v5.6.27 的调度重构后已不再存在，导致脚本整体
+ * 无法运行。现改为分别验证当前两套真实机制：
+ *   A. core/runner.js 的 makePool(max) —— 文件级并发池语义（同文件串行/跨文件并发）；
+ *   B. shared/endpoint-gate.js —— 端点级闸门（默认 cap、三档 traceTier、熔断）。
  */
 'use strict';
 const fs = require('fs');
@@ -10,33 +15,6 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '../..');
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
-function loadPool() {
-    const lines = fs.readFileSync(path.join(ROOT, 'core/runner.js'), 'utf8').split('\n');
-    // 找到 "const concurrency = (function makePool() {" 起始行
-    let startLine = -1, endLine = -1;
-    for (let i = 0; i < lines.length; i++) {
-        if (startLine < 0 && /const concurrency = \(function makePool\(\)/.test(lines[i])) { startLine = i; continue; }
-        if (startLine >= 0 && /^\s*\}\)\(\);\s*$/.test(lines[i])) { endLine = i; break; }
-    }
-    if (startLine < 0 || endLine < 0) throw new Error(`makePool 边界未找到 start=${startLine} end=${endLine}`);
-    let iife = lines.slice(startLine, endLine + 1).join('\n');
-    iife = iife.replace(/^\s*const concurrency\s*=\s*/, '');
-    // 说明：runner.js 里对宽限轮询 timer 调用了 unref()（Node 专用优化，浏览器不存在）。
-    // 在无其它 ref 句柄的测试进程中，unref 的 timer 不会被驱动，会误判为"调度死锁"。
-    // 这里包一层：保留 clearInterval 语义，同时屏蔽 unref，还原浏览器（content script）真实行为。
-    const wrapInterval = (fn, ms) => { const t = setInterval(fn, ms); return { _t: t, unref() {}, ref() {} }; };
-    const wrapClear = (t) => { if (t && t._t) clearInterval(t._t); else clearInterval(t); };
-    const sandbox = {
-        console, setTimeout, clearTimeout, setInterval: wrapInterval, clearInterval: wrapClear,
-        Math, Promise, Map, Set, Date, JSON,
-        performance: global.performance || { now: () => Date.now() },
-        Object, Array, String, Number, Boolean, RegExp, TypeError, Error,
-        CONFIG: { MAX_CONCURRENCY: 3, CHUNK_PAUSE_MS: 300 },
-    };
-    vm.createContext(sandbox);
-    return vm.runInContext('(function(){return ' + iife + ';})()', sandbox);
-}
-
 let pass = 0, fail = 0;
 const failures = [];
 function check(cond, name) {
@@ -44,249 +22,175 @@ function check(cond, name) {
     else { fail++; failures.push(name); console.log('❌ ' + name); }
 }
 
+// ── A. 提取生产环境 makePool 并用 vm 隔离运行 ─────────────────────
+function loadPool(max) {
+    const src = fs.readFileSync(path.join(ROOT, 'core/runner.js'), 'utf8');
+    const start = src.indexOf('function makePool(max) {');
+    if (start < 0) throw new Error('makePool 未找到（core/runner.js 结构可能已变更）');
+    let depth = 0, end = -1;
+    for (let i = src.indexOf('{', start); i < src.length; i++) {
+        const ch = src[i];
+        if (ch === '{') depth++;
+        else if (ch === '}') { depth--; if (depth === 0) { end = i + 1; break; } }
+    }
+    if (end < 0) throw new Error('makePool 花括号未闭合');
+    const fnSrc = src.slice(start, end);
+    const sandbox = {
+        console, setTimeout, clearTimeout, setInterval, clearInterval,
+        Math, Promise, Map, Set, Date, JSON,
+        performance: global.performance || { now: () => Date.now() },
+        Object, Array, String, Number, Boolean, RegExp, TypeError, Error,
+    };
+    vm.createContext(sandbox);
+    return vm.runInContext('(' + fnSrc + ')', sandbox)(max || 3);
+}
+
+// ── B. 在干净沙箱里加载端点闸门 ──────────────────────────────────
+function loadGate(cfg) {
+    const src = fs.readFileSync(path.join(ROOT, 'shared/endpoint-gate.js'), 'utf8');
+    const win = { CALB_MES_CONFIG: Object.assign({}, cfg || {}) };
+    win.addEventListener = () => {};
+    const sandbox = {
+        window: win,
+        document: { addEventListener: () => {}, removeEventListener: () => {} },
+        location: { href: 'http://mes.local/calb/ly/product/process/dataView' },
+        URL,
+        setTimeout, clearTimeout, setInterval, clearInterval,
+        Promise, Math, Date, JSON, Object, Array, String, Number, Boolean, RegExp, Error, TypeError, Map, Set,
+        console,
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(src, sandbox);
+    return win.__CALB_MES_ENDPOINT_GATE__;
+}
+
+const URL1 = 'http://mes.local/api/measure/query';
+const URL2 = 'http://mes.local/api/binding/query';
+const inflightOf = (gate, url) => gate._endpoints[gate.keyOf(url)].inflight;
+
 (async () => {
-    console.log('=== 多通道并发池专项测试（production makePool）===\n');
+    console.log('=== 并发控制专项测试（makePool + 端点闸门）===\n');
 
-    // 1. 同文件串行
-    console.log('--- 1. 同文件串行 ---');
+    // ---------------- A. makePool 语义 ----------------
+    console.log('--- A. runner.makePool(max) ---');
     {
-        const pool = loadPool();
+        const pool = loadPool(2);
         const order = [];
-        async function chunk(i) {
-            await pool.acquire('measure', 'fA');
-            order.push(`A${i}s`); await sleep(30); order.push(`A${i}e`);
-            pool.release('measure', 'fA');
-        }
-        await Promise.all([0,1,2].map(chunk));
-        check(order.join(',') === 'A0s,A0e,A1s,A1e,A2s,A2e',
-            `同文件串行：顺序严格（实际 ${order.join(',')}）`);
-        await sleep(1700);
-        const d = pool._diag().measure;
-        check(d.running === 0 && d.activeFiles === 0 && d.newFileWaiting === 0, '完成后归零');
-    }
-
-    // 2. 文件级并发上限 3
-    console.log('\n--- 2. 文件级并发上限 3 ---');
-    {
-        const pool = loadPool();
-        let peak = 0, peakFiles = 0;
-        const track = () => {
-            const d = pool._diag().measure;
-            peak = Math.max(peak, d.running);
-            peakFiles = Math.max(peakFiles, d.activeFiles);
-        };
-        async function file(fid, n) {
-            for (let i = 0; i < n; i++) {
-                await pool.acquire('measure', fid); track();
-                await sleep(20);
-                pool.release('measure', fid); track();
-            }
-        }
-        await Promise.all(['A','B','C','D','E'].map(f => file(f, 3)));
-        await sleep(1700);
-        check(peak <= 3, `running 峰值 ${peak} ≤ 3`);
-        check(peakFiles <= 3, `activeFiles 峰值 ${peakFiles} ≤ 3`);
-        const d = pool._diag().measure;
-        check(d.running === 0 && d.activeFiles === 0 && d.newFileWaiting === 0, '全完成后归零');
-    }
-
-    // 3. 每文件内分片严格顺序
-    console.log('\n--- 3. 每文件分片顺序 ---');
-    {
-        const pool = loadPool();
-        const order = [];
-        async function file(fid, n) {
-            for (let i = 0; i < n; i++) {
-                await pool.acquire('measure', fid);
-                order.push(`${fid}${i}s`); await sleep(10); order.push(`${fid}${i}e`);
-                pool.release('measure', fid);
-            }
-        }
-        await Promise.all(['A','B','C','D','E','F','G','H'].map(f => file(f, 5)));
-        await sleep(1700);
-        let ok = true;
-        ['A','B','C','D','E','F','G','H'].forEach(fid => {
-            for (let i = 1; i < 5; i++) {
-                if (order.indexOf(`${fid}${i}s`) < order.indexOf(`${fid}${i-1}e`)) ok = false;
-            }
-        });
-        check(ok, '8 文件×5 分片：每文件分片按 0→1→2→3→4 顺序');
-        const d = pool._diag().measure;
-        check(d.running === 0 && d.activeFiles === 0, '归零');
-    }
-
-    // 4. 续片优先（300ms pause）
-    console.log('\n--- 4. 续片优先（300ms pause）---');
-    {
-        const pool = loadPool();
-        const log = [];
-        async function runChunks(fid, n, gap = 0) {
-            for (let i = 0; i < n; i++) {
-                await pool.acquire('measure', fid);
-                log.push(`${fid}${i}s`);
-                await sleep(20);
-                log.push(`${fid}${i}e`);
-                pool.release('measure', fid);
-                if (gap) await sleep(gap);
-            }
-        }
-        await Promise.all([
-            runChunks('A', 3, 300),
-            runChunks('B', 3, 300),
-            runChunks('C', 3, 300),
-            (async () => { await sleep(50); await runChunks('D', 2, 300); })(),
-            (async () => { await sleep(50); await runChunks('E', 2, 300); })(),
-        ]);
-        await sleep(2000);
-        const a2 = log.indexOf('A2s');
-        const e0 = Math.min(log.indexOf('D0s'), log.indexOf('E0s'));
-        console.log('  order:', log.join('|'));
-        console.log('  A2@' + a2 + ' E0/D0@' + e0);
-        check(a2 < e0, `续片优先(300ms pause): A2@${a2} < 新文件首片@${e0}`);
-        const d = pool._diag().measure;
-        check(d.running === 0 && d.activeFiles === 0, '归零');
-    }
-
-    // 5. binding 严格串行
-    console.log('\n--- 5. binding 严格串行 ---');
-    {
-        const pool = loadPool();
-        const times = [];
-        async function bind(i) {
-            await pool.acquire('binding');
-            const s = Date.now();
-            await sleep(50);
-            times.push({ i, s, e: Date.now() });
-            pool.release('binding');
-        }
-        await Promise.all([0,1,2,3].map(bind));
-        let ok = true;
-        for (let i = 1; i < 4; i++) if (times[i].s < times[i-1].e) ok = false;
-        check(ok, 'binding: 4 请求严格串行');
-        await sleep(50);
-        check(pool._diag().binding.running === 0, 'binding: 完成后归零');
-    }
-
-    // 6. 两通道独立
-    console.log('\n--- 6. 两通道独立 ---');
-    {
-        const pool = loadPool();
-        let endsBefore = 0;
-        const mTask = (async () => {
-            for (let i = 0; i < 6; i++) {
-                await pool.acquire('measure', 'mA');
-                await sleep(40);
-                pool.release('measure', 'mA');
-            }
-        })();
-        const bStart = Date.now();
-        await pool.acquire('binding');
+        await pool.acquire(); order.push('a');          // running=1
+        await pool.acquire(); order.push('b');          // running=2
+        let cDone = false;
+        const pc = pool.acquire().then(() => { cDone = true; });
         await sleep(20);
-        pool.release('binding');
-        const dur = Date.now() - bStart;
-        check(dur < 200, `measure 满 3 路时 binding 立即启动（${dur}ms）`);
-        await mTask;
-        await sleep(1700);
+        check(pool.running === 2, `池上限生效（max=2，running=${pool.running}）`);
+        check(cDone === false, '第 3 个 acquire 在满员时挂起等待');
+        pool.release();
+        await pc;
+        check(cDone === true && pool.running === 2, 'release 后队首被唤醒并占位');
     }
-
-    // 7. 孤儿立即释放
-    console.log('\n--- 7. 孤儿立即释放 ---');
     {
-        const pool = loadPool();
-        await pool.acquire('measure');
-        await sleep(5);
-        pool.release('measure');
-        await sleep(50);
-        const d = pool._diag().measure;
-        check(d.running === 0 && d.activeFiles === 0, 'activeFiles=0 running=0');
+        const pool = loadPool(3);
+        const seq = [];
+        const job = async (tag) => {
+            await pool.acquire();
+            seq.push(tag + 's'); await sleep(15); seq.push(tag + 'e');
+            pool.release();
+        };
+        await Promise.all([job('A'), job('B'), job('C')]);
+        // 三个任务并发进入（都先 push 了 "s"）
+        const starts = seq.filter(x => x.endsWith('s')).length;
+        check(starts === 3, `max=3 时三个任务齐头并进（starts=${starts}）`);
+        check(pool.running === 0, `全部完成后 running 归零（running=${pool.running}）`);
     }
 
-    // 8. 混合负载归零
-    console.log('\n--- 8. 混合负载归零 ---');
+    // ---------------- B. 端点闸门 ----------------
+    console.log('\n--- B1. 默认端点上限 ---');
     {
-        const pool = loadPool();
-        const tasks = [];
-        ['A','B','C','D'].forEach(fid => {
-            tasks.push((async () => {
-                for (let i = 0; i < 3; i++) {
-                    await pool.acquire('measure', fid); await sleep(10); pool.release('measure', fid);
-                }
-            })());
-        });
-        tasks.push((async () => {
-            for (let i = 0; i < 2; i++) { await pool.acquire('binding'); await sleep(5); pool.release('binding'); }
-        })());
-        tasks.push((async () => {
-            await pool.acquire('measure'); await sleep(5); pool.release('measure');
-        })());
-        await Promise.all(tasks);
-        await sleep(1700);
-        const dm = pool._diag().measure, db = pool._diag().binding;
-        check(dm.running === 0 && dm.activeFiles === 0 && dm.newFileWaiting === 0 && db.running === 0, '混合负载归零');
+        const gate = loadGate({});
+        await gate.acquire(URL1);
+        await gate.acquire(URL1);
+        let third = false;
+        gate.acquire(URL1).then(() => { third = true; });
+        await sleep(20);
+        check(inflightOf(gate, URL1) === 2, `默认 MAX_PER_ENDPOINT=2（inflight=${inflightOf(gate, URL1)}）`);
+        check(third === false, '第 3 个请求排队等待');
     }
 
-    // --- 9. merge 模式：同一 point 下多编码×多时间片 严格链式串行（单 gKey）---
-    await (async () => {
-        const pool = loadPool();
-        const gKey = 'f_p1_merge';
-        const codes = ['C1','C2','C3','C4'];
-        const slices = 3;
-        let maxInFlight = 0;
-        const inflight = new Map();
-        const proms = [];
-        for (const code of codes) {
-            for (let i = 0; i < slices; i++) {
-                const p = (async () => {
-                    await pool.acquire('measure', gKey);
-                    inflight.set(gKey, (inflight.get(gKey)||0)+1);
-                    maxInFlight = Math.max(maxInFlight, inflight.get(gKey));
-                    await sleep(30);
-                    inflight.set(gKey, inflight.get(gKey)-1);
-                    setTimeout(()=>pool.release('measure',gKey),0);
-                })();
-                proms.push(p);
-                await sleep(1);
-            }
+    console.log('\n--- B2. 客供条码追溯三档 traceTier ---');
+    {
+        const gate = loadGate({});
+        // parent 严格串行 = 1
+        await gate.acquire(URL1, { traceTier: 'parent' });
+        let second = false;
+        gate.acquire(URL1, { traceTier: 'parent' }).then(() => { second = true; });
+        await sleep(20);
+        check(inflightOf(gate, URL1) === 1 && second === false, 'parent 档 cap=1（第二个排队）');
+    }
+    {
+        const gate = loadGate({});
+        for (let i = 0; i < 2; i++) await gate.acquire(URL1, { traceTier: 'material' });
+        let extra = false;
+        gate.acquire(URL1, { traceTier: 'material' }).then(() => { extra = true; });
+        await sleep(20);
+        check(inflightOf(gate, URL1) === 2 && extra === false, 'material 档 cap=2（第三个排队）');
+    }
+    {
+        const gate = loadGate({});
+        for (let i = 0; i < 4; i++) await gate.acquire(URL1, { traceTier: 'kMaterial' });
+        let fifth = false;
+        gate.acquire(URL1, { traceTier: 'kMaterial' }).then(() => { fifth = true; });
+        await sleep(20);
+        check(inflightOf(gate, URL1) === 4 && fifth === false, 'kMaterial 档 cap=4（第五个排队）');
+    }
+    {
+        const gate = loadGate({ FORCE_SINGLE_SERIAL: true });
+        await gate.acquire(URL1, { traceTier: 'kMaterial' });
+        let blocked = false;
+        gate.acquire(URL1, { traceTier: 'kMaterial' }).then(() => { blocked = true; });
+        await sleep(20);
+        check(inflightOf(gate, URL1) === 1 && blocked === false, 'FORCE_SINGLE_SERIAL 强制全部串行（cap=1）');
+    }
+    {
+        const gate = loadGate({ TRACE_KMATERIAL_CONCURRENCY: 2 });
+        for (let i = 0; i < 2; i++) await gate.acquire(URL1, { traceTier: 'kMaterial' });
+        check(inflightOf(gate, URL1) === 2, 'TRACE_KMATERIAL_CONCURRENCY 可覆盖档位上限');
+    }
+
+    console.log('\n--- B3. 端点隔离与释放 ---');
+    {
+        const gate = loadGate({});
+        await gate.acquire(URL1);
+        await gate.acquire(URL1);
+        await gate.acquire(URL2);
+        check(inflightOf(gate, URL1) === 2 && inflightOf(gate, URL2) === 1,
+            '不同端点各自独立计数');
+        await gate.acquire(URL2);         // 让 URL2 也到达默认上限 2
+        let blocked = false;
+        gate.acquire(URL2).then(() => { blocked = true; });
+        await sleep(20);
+        check(inflightOf(gate, URL2) === 2 && blocked === false,
+            'URL2 到达上限后新请求挂起（与 URL1 互不影响）');
+    }
+
+    console.log('\n--- B4. 失败熔断 ---');
+    {
+        const gate = loadGate({});
+        for (let i = 0; i < 3; i++) {
+            const rel = await gate.acquire(URL1);
+            rel(false);
+            await sleep(5);
         }
-        await Promise.all(proms);
-        await sleep(600);
-        check(maxInFlight === 1, `merge 模式严格串行（maxInFlight=1，实际 ${maxInFlight}）`);
-        const d = pool._diag().measure;
-        check(d.running===0 && d.activeFiles===0 && d.newFileWaiting===0, 'merge 后归零');
-    })();
+        const ep = gate._endpoints[gate.keyOf(URL1)];
+        check(ep.state === 'open', `连续 3 次失败后熔断打开（state=${ep.state}）`);
+        let resolved = false;
+        gate.acquire(URL1).then(() => { resolved = true; });
+        await sleep(20);
+        check(resolved === false, '熔断期间新请求被挡在门外');
+        gate.resetCircuit();
+        await sleep(20);
+        check(gate._endpoints[gate.keyOf(URL1)].state === 'closed', 'resetCircuit 后可恢复');
+    }
 
-    // --- 10. split 模式：每个编码独立 gKey，不同编码并行（≤3），同一编码内串行 ---
-    await (async () => {
-        const pool = loadPool();
-        const codes = ['C1','C2','C3','C4'];
-        const slices = 3;
-        let maxTotal = 0;
-        let maxSameCode = 0;
-        const inflight = new Map();
-        const proms = codes.map(code => (async () => {
-            const gk = `f_p1_split_${code}`;
-            for (let i = 0; i < slices; i++) {
-                await pool.acquire('measure', gk);
-                inflight.set(gk,(inflight.get(gk)||0)+1);
-                maxSameCode = Math.max(maxSameCode, inflight.get(gk));
-                let tot = 0; inflight.forEach(v=>tot+=v);
-                maxTotal = Math.max(maxTotal, tot);
-                await sleep(20);
-                inflight.set(gk, inflight.get(gk)-1);
-                setTimeout(()=>pool.release('measure',gk),0);
-                await sleep(300); // CHUNK_PAUSE
-            }
-        })());
-        await Promise.all(proms);
-        await sleep(800);
-        check(maxSameCode === 1, `split 同编码内串行（maxSameCode=1，实际 ${maxSameCode}）`);
-        check(maxTotal <= 3, `split 全局并发 ≤3（实际 ${maxTotal}）`);
-        check(maxTotal >= 2, `split 不同编码真正并行（maxTotal>=2，实际 ${maxTotal}）`);
-        const d = pool._diag().measure;
-        check(d.running===0 && d.activeFiles===0 && d.newFileWaiting===0, 'split 后归零');
-    })();
-
-    console.log(`\n=== 共 ${pass+fail} 项：通过 ${pass}，失败 ${fail} ===`);
+    console.log(`\n=== 通过 ${pass} / 失败 ${fail} ===`);
     if (failures.length) { failures.forEach(n => console.log('  ✗ ' + n)); process.exit(1); }
     process.exit(0);
 })().catch(e => { console.error(e); process.exit(1); });

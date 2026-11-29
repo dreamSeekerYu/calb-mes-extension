@@ -14,8 +14,8 @@ const os = require('os');
 const puppeteer = require('puppeteer-core');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXT = path.resolve(process.argv[2] || path.join(ROOT, '../..'));
-const SHOT = path.join(ROOT, '回归测试截图');
+const EXT = require('./_stage').extDir();
+const SHOT = path.join(ROOT, '_artifacts');
 fs.mkdirSync(SHOT, { recursive: true });
 const DL = path.join(os.tmpdir(), 'calb_dl_' + Date.now());
 fs.mkdirSync(DL, { recursive: true });
@@ -59,7 +59,7 @@ async function emitChunked(page, runId, ops, chunk) {
 
 (async () => {
   const srv = await startServer();
-  const userData = path.join(SHOT, 'chrome-profile-v5618');
+  const userData = require('./_tmp').tempDir('v5618');
   fs.rmSync(userData, { recursive: true, force: true });
   const browser = await puppeteer.launch({
     headless: 'new',

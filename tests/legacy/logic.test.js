@@ -142,6 +142,9 @@ T('A6 级联时清除 deselectedModels 标记，型号可被恢复', () => {
 
 T('A7 computeEligibleModels：三重条件（选中型号 + 配置存在 + 分组已勾选）', () => {
     const st = buildState();
+    // 包码模式下（queryMode 默认含包码）还要求"本次包码解析出了该型号"，
+    // 否则配置表里存在但包码未覆盖的型号会被排除，故这里给两个型号都补上解析结果。
+    st.parsedModels = { M1: [{}], M2: [{}] };
     const h = harness(st, () => {}, () => {});
     h.toggleFileIdSelection('3', true);
     const eligible = h.computeEligibleModels();
@@ -296,7 +299,7 @@ T('B8 配置节奏参数符合防限流改造预期', () => {
     assert.strictEqual(CONFIG.CHUNK_PAUSE_MS, 0, '分片间隔应为 0ms（依靠并发池续片预占保护后端）');
     assert.strictEqual(CONFIG.TAG_ID_CHAIN_INTERVAL, 80, 'ID 链式间隔 80ms');
     assert.strictEqual(CONFIG.MAX_SLICE_SPAN, 7 * 24 * 60 * 60 * 1000, '单片上限 7 天');
-    assert.strictEqual(CONFIG.QUERY_CHUNK_SIZE, 330);
+    assert.strictEqual(CONFIG.QUERY_CHUNK_SIZE, 200, '分片查询默认 200 条/批（面板可调 100~600）');
 });
 
 section('L — 文件名时间格式逻辑测试');

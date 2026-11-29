@@ -9,14 +9,9 @@ const { JSDOM } = require('jsdom');
 
 global.MutationObserver = class { constructor(cb){this._cb=cb} observe(){} disconnect(){} takeRecords(){return[]} };
 
-let EXT = process.env.CALB_EXT_DIR || '';
-if (!EXT) {
-  for (const v of ['v4.1.6', 'v4.1.5']) {
-    const p = path.join(__dirname, '..', `calb-mes-extension-${v}`);
-    if (fs.existsSync(p)) { EXT = p; break; }
-  }
-}
-if (!EXT) { console.error('找不到扩展目录'); process.exit(1); }
+// 扩展目录统一由 _stage.js 解析（优先 CALB_EXT_DIR，否则生成干净暂存副本，
+// 避免 Chrome 拒载带下划线的目录名 / 把 tests、tools 当扩展加载）
+const EXT = require('./_stage').extDir();
 const read = (p) => fs.readFileSync(path.join(EXT, p), 'utf8');
 function sleep(ms){ return new Promise(r => setTimeout(r, ms)); }
 

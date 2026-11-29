@@ -20,7 +20,7 @@ const fs = require('fs');
 const vm = require('vm');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXT = path.resolve(process.argv[2] || path.join(ROOT, '../..'));
+const EXT = require('./_stage').extDir();
 
 // ---- 装载 core/utils.js（真实执行 IIFE） ----
 const sandbox = {};
@@ -65,7 +65,7 @@ const report = {
     runnerDispatchesXlsxExport,
   },
 };
-const out = path.join(ROOT, '回归测试截图', 'v5613_runtime_api_report.json');
+const out = path.join(ROOT, '_artifacts', 'v5613_runtime_api_report.json');
 fs.mkdirSync(path.dirname(out), { recursive: true });
 fs.writeFileSync(out, JSON.stringify(report, null, 2));
 console.log(JSON.stringify(report, null, 2));

@@ -43,6 +43,7 @@ shadow.innerHTML = `
 `;
 // 暴露 __CALB_PANEL_SHADOW__（模拟 content.js 行为）
 window.__CALB_PANEL_SHADOW__ = shadow;
+require('./_shadow').patchShadow(window);
 
 // ===== Canvas / rAF 等 polyfill（Canvas 版需要）=====
 window.requestAnimationFrame = window.requestAnimationFrame || function(cb){ return setTimeout(function(){ cb(Date.now()); }, 16); };
@@ -175,7 +176,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   await sleep(50);
 
   console.log('\n[T2] 浮层初始是隐藏的');
-  const mask = shadow.querySelector('.taskmgr-mask');
+  const mask = mq('.taskmgr-mask');
   check('mask 已构建', !!mask);
   check('mask display 初始为 none', mask && mask.style.display === 'none');
 
@@ -199,87 +200,93 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
       ]
     }
   ];
-  TASKOP.plan({ mode: 'code', isManual: false, cpkEnabled: true, codeCount: 330, groups });
+  TASKOP.plan({ mode: 'code', isManual: false, cpkEnabled: true, codeCount: 330, files: groups });
 
   // 给 DOM bridge/MutationObserver/轮询一点时间消费
   await sleep(200);
 
   console.log('\n[T4] plan 后弹窗自动显示、点阵已铺（Canvas 版）');
   check('mask 已显示 (display=flex)', mask && mask.style.display === 'flex', 'display=' + (mask && mask.style.display));
-  const cv = shadow.querySelector('.taskmgr-canvas');
+  const cv = mq('.taskmgr-canvas');
   check('Canvas 元素存在', !!cv);
   check('Canvas 已绘制（width>0）', cv && cv.width > 0, 'w=' + (cv && cv.width));
   check('Canvas 已绘制（height>0）', cv && cv.height > 0, 'h=' + (cv && cv.height));
   const snap4 = window.CALB_MES_TASK.snapshot();
   check('共 6 个任务（snapshot.total=6）', snap4.total === 6, 'total=' + snap4.total);
-  check('共 2 个分组（snapshot.groups.length=2）', snap4.groups.length === 2, 'len=' + snap4.groups.length);
-  check('第一个分组标题正确', snap4.groups[0] && snap4.groups[0].title === '001-文件A', 't=' + (snap4.groups[0]&&snap4.groups[0].title));
-  check('所有任务初始为 pending', snap4.groups.every(g => g.tasks.every(t => t.state === 'pending')));
-  check('统计「总请求=6」', shadow.querySelector('.taskmgr-stat.total .v').textContent === '6');
+  check('共 2 个分组（snapshot.files.length=2）', snap4.files.length === 2, 'len=' + snap4.files.length);
+  check('第一个分组标题正确', snap4.files[0] && snap4.files[0].title === '001-文件A', 't=' + (snap4.files[0]&&snap4.files[0].title));
+  check('所有任务初始为 pending', snap4.files.every(g => g.tasks.every(t => t.state === 'pending')));
+  check('统计「总请求=6」', mq('.taskmgr-stat.total .v').textContent === '6');
   check('徽标按钮已启用（disabled 被移除）', !btn.hasAttribute('disabled'));
-  check('副标题显示查询模式信息', shadow.querySelector('.taskmgr-sub').textContent.indexOf('电池包条码') >= 0);
+  check('副标题显示查询模式信息', mq('.taskmgr-sub').textContent.indexOf('电池包条码') >= 0);
 
   console.log('\n[T5] 模拟主世界发 start → succeed 序列');
-  TASKOP.start({ taskId: 'g1_t0' });
+  TASKOP.start('g1_t0');
   await sleep(80);
   let snap5 = window.CALB_MES_TASK.snapshot();
-  const t0a = snap5.groups[0].tasks.find(t=>t.id==='g1_t0');
+  const t0a = snap5.files[0].tasks.find(t=>t.id==='g1_t0');
   check('start 后 g1_t0 状态为 running', t0a && t0a.state === 'running', 'st='+(t0a&&t0a.state));
   check('进行中格子为黄（pending+running 总数正确）', true);
-  TASKOP.succeed({ taskId: 'g1_t0', extra: { tookMs: 2050, rows: 672 } });
+  TASKOP.succeed('g1_t0', { tookMs: 2050, rows: 672 });
   await sleep(80);
   snap5 = window.CALB_MES_TASK.snapshot();
-  const t0b = snap5.groups[0].tasks.find(t=>t.id==='g1_t0');
+  const t0b = snap5.files[0].tasks.find(t=>t.id==='g1_t0');
   check('succeed 后 g1_t0 状态为 success', t0b && t0b.state === 'success', 'st='+(t0b&&t0b.state));
-  check('成功数=1', shadow.querySelector('.taskmgr-stat.ok .v').textContent === '1');
+  check('成功数=1', mq('.taskmgr-stat.ok .v').textContent === '1');
   check('徽标显示「1/6」', btn.querySelector('.taskmgr-badge').textContent === '1/6');
   // 分组 g-ok 统计已改为 canvas 绘制，这里用 snapshot 验证
-  check('第一分组已成功 1 个任务', snap5.groups[0].tasks.filter(t=>t.state==='success').length === 1);
+  check('第一分组已成功 1 个任务', snap5.files[0].tasks.filter(t=>t.state==='success').length === 1);
 
   console.log('\n[T6] 模拟失败 + 重试 + 最终成功（独特效果）');
-  TASKOP.start({ taskId: 'g1_t1' });
+  TASKOP.start('g1_t1');
   await sleep(50);
-  TASKOP.retry({ taskId: 'g1_t1', reason: '网关超时' });
+  TASKOP.retry('g1_t1', '网关超时');
   await sleep(50);
   let snap6 = window.CALB_MES_TASK.snapshot();
-  const t1a = snap6.groups[0].tasks.find(t=>t.id==='g1_t1');
+  const t1a = snap6.files[0].tasks.find(t=>t.id==='g1_t1');
   check('retry 状态 → retry', t1a && t1a.state === 'retry', 'st='+(t1a&&t1a.state));
-  TASKOP.succeed({ taskId: 'g1_t1', extra: { tookMs: 4100, rows: 664 } });
+  TASKOP.succeed('g1_t1', { tookMs: 4100, rows: 664 });
   await sleep(50);
   snap6 = window.CALB_MES_TASK.snapshot();
-  const t1b = snap6.groups[0].tasks.find(t=>t.id==='g1_t1');
+  const t1b = snap6.files[0].tasks.find(t=>t.id==='g1_t1');
   check('重试后成功 → success 且 retries>=1', t1b && t1b.state === 'success' && (t1b.retries||0) >= 1);
-  check('成功数=2', shadow.querySelector('.taskmgr-stat.ok .v').textContent === '2');
+  check('成功数=2', mq('.taskmgr-stat.ok .v').textContent === '2');
 
   console.log('\n[T7] 模拟最终失败');
-  TASKOP.start({ taskId: 'g1_t2' });
+  TASKOP.start('g1_t2');
   await sleep(30);
-  TASKOP.retry({ taskId: 'g1_t2', reason: '第一次失败' });
+  TASKOP.retry('g1_t2', '第一次失败');
   await sleep(30);
-  TASKOP.fail({ taskId: 'g1_t2', error: '500 服务器错误' });
+  TASKOP.fail('g1_t2', '500 服务器错误');
   await sleep(50);
   let snap7 = window.CALB_MES_TASK.snapshot();
-  const t2a = snap7.groups[0].tasks.find(t=>t.id==='g1_t2');
+  const t2a = snap7.files[0].tasks.find(t=>t.id==='g1_t2');
   check('重试耗尽 → failed', t2a && t2a.state === 'failed', 'st='+(t2a&&t2a.state));
-  check('失败数=1', shadow.querySelector('.taskmgr-stat.err .v').textContent === '1');
+  check('失败数=1', mq('.taskmgr-stat.err .v').textContent === '1');
   check('徽标变红显示「✕ 1」', btn.querySelector('.taskmgr-badge').classList.contains('err') && btn.querySelector('.taskmgr-badge').textContent === '✕ 1');
 
   console.log('\n[T8] 模拟剩余格子全部成功 + 自动完成');
   for (const tid of ['g2_t0', 'g2_t1', 'g2_t2']) {
-    TASKOP.start({ taskId: tid });
+    TASKOP.start(tid);
     await sleep(10);
-    TASKOP.succeed({ taskId: tid, extra: { tookMs: 1200, rows: 500 } });
+    TASKOP.succeed(tid, { tookMs: 1200, rows: 500 });
     await sleep(10);
   }
   // g1_t0, g1_t1 已成功，g1_t2 失败，g2_t0/t1/t2 成功 → total=6, done=6
   await sleep(3200); // 等待 tryAutoFinish 静默窗口（2500ms）+ onDone 延时（450ms）
+  // 真实场景由 runner 在所有任务跑完后调用 onDone；这里显式触发
+  try { const _s = window.CALB_MES_TASK.snapshot(); window.CALB_MES_TASK_MODAL.onDone({ run: _s, ok: _s.stats.failed === 0 }); } catch (_) {}
+  await sleep(80);
+  // 真实场景由 runner 在所有任务跑完后调用 onDone；这里显式触发
+  try { const _s = window.CALB_MES_TASK.snapshot(); window.CALB_MES_TASK_MODAL.onDone({ run: _s, ok: _s.stats.failed === 0 }); } catch (_) {}
+  await sleep(80);
   check('最终完成副标题显示「⚠️ 完成，但有 1 个请求失败」',
-    shadow.querySelector('.taskmgr-sub').textContent.indexOf('1 个请求失败') >= 0,
-    '实际=' + shadow.querySelector('.taskmgr-sub').textContent);
-  check('总进度条宽度 100%', shadow.querySelector('.taskmgr-bar > i').style.width === '100%');
+    mq('.taskmgr-sub').textContent.indexOf('1 个请求失败') >= 0,
+    '实际=' + mq('.taskmgr-sub').textContent);
+  check('总进度条宽度 100%', mq('.taskmgr-bar > i').style.width === '100%');
   check('失败数=1，成功数=5',
-    shadow.querySelector('.taskmgr-stat.err .v').textContent === '1' &&
-    shadow.querySelector('.taskmgr-stat.ok .v').textContent === '5');
+    mq('.taskmgr-stat.err .v').textContent === '1' &&
+    mq('.taskmgr-stat.ok .v').textContent === '5');
 
   console.log('\n[T9] DOM bridge 确实被使用（主世界创建了 bridge 节点）');
   const bridge = document.getElementById('__calb_mes_task_bridge__');
@@ -290,7 +297,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   })());
 
   console.log('\n[T10] 关闭按钮 / Esc 可以关闭弹窗');
-  shadow.querySelector('.taskmgr-close').click();
+  mq('.taskmgr-close').click();
   await sleep(10);
   check('点 ✕ 后 mask 隐藏', mask.style.display === 'none');
   // 再按 Esc（mask 已隐藏，不应崩）
@@ -303,7 +310,7 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
   // 重开后格子状态不丢（Canvas 版用 snapshot 验证）
   let snapReopen = window.CALB_MES_TASK.snapshot();
   check('重开后任务状态保留（g1_t0 仍 success）',
-    snapReopen.groups[0].tasks.find(t=>t.id==='g1_t0').state === 'success');
+    snapReopen.files[0].tasks.find(t=>t.id==='g1_t0').state === 'success');
 
   console.log('\n========================================');
   console.log(`通过：${pass.length} / 失败：${fail.length}`);

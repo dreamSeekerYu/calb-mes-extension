@@ -7,13 +7,12 @@ const { JSDOM } = require('jsdom');
 
 global.MutationObserver = class { constructor(cb){this._cb=cb} observe(){} disconnect(){} takeRecords(){return[]} };
 
-const ROOT = __dirname;
-let EXT;
-for (const v of ['v4.1.5']) {
-  const p = path.join(ROOT, '..', `calb-mes-extension-${v}`);
-  if (fs.existsSync(p)) { EXT = p; break; }
-}
-if (!EXT) { console.error('找不到扩展目录'); process.exit(1); }
+// 扩展源码目录：统一指向仓库根（test 运行时不直接交给浏览器，用源码目录即可）
+const EXT = require('./_stage').extDir();
+
+// v5.6.30 起弹窗挂在独立 closed shadow 内：捕获影子根并按弹窗定位
+let __WIN = null;
+const MS = () => require('./_shadow').modalShadow(__WIN);
 
 function makeDom() {
   // 拦截 virtualConsole 的 not-implemented 错误（导航等），避免干扰
@@ -26,6 +25,8 @@ function makeDom() {
   </body></html>`, { pretendToBeVisual: true, url: 'http://127.0.0.1/', virtualConsole: vc });
   const win = dom.window;
   const doc = win.document;
+  __WIN = win;
+  require('./_shadow').patchShadow(win);
 
   win.URL = win.URL || {};
   win.URL.createObjectURL = (blob) => 'blob:test/' + Math.random().toString(36).slice(2);
@@ -149,13 +150,13 @@ async function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   test('任务进度按钮已挂载', !!btn);
   test('按钮初始 disabled', btn && btn.hasAttribute('disabled'));
 
-  const mask = shadow.querySelector('.taskmgr-mask');
+  const mask = MS().querySelector('.taskmgr-mask');
   test('弹窗 mask 已挂载', !!mask);
-  const canvas = shadow.querySelector('.taskmgr-canvas');
+  const canvas = MS().querySelector('.taskmgr-canvas');
   test('Canvas 元素存在', !!canvas);
-  const empty = shadow.querySelector('.taskmgr-empty-msg');
+  const empty = MS().querySelector('.taskmgr-empty-msg');
   test('空状态提示存在', !!empty);
-  const saveBtn = shadow.querySelector('.legend-save');
+  const saveBtn = MS().querySelector('.legend-save');
   test('保存截图按钮存在', !!saveBtn);
 
   // onPlan：5 个普通组（每组 5 格） + 549 个虚拟码（虚拟码不再特殊分块，549 格在一个组内按每行 20 自然折行）
@@ -170,7 +171,7 @@ async function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   groups.push({ id: 'g_virtual', title: '0-虚拟码绑定', tasks: virtualTasks });
 
   win.CALB_MES_TASK.plan({
-    mode: 'battery', isManual: false, cpkEnabled: true, codeCount: 330, groups
+    mode: 'battery', isManual: false, cpkEnabled: true, codeCount: 330, files: groups
   });
   await wait(600);
 
@@ -179,7 +180,7 @@ async function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   test('空状态被隐藏', empty && (empty.style.display === 'none' || empty.style.display === ''));
 
   // canvas 高度：虚拟码组 549 格一行 20 → ceil(549/20)=28 行 * (16+4) = 560px + 头/其他组 ≈ 700+ css px / dpr2 ≈ 1400+ canvas px 高
-  const cv = shadow.querySelector('.taskmgr-canvas');
+  const cv = MS().querySelector('.taskmgr-canvas');
   test('canvas 已设置宽度（>0）', cv.width > 0, 'w='+cv.width);
   test('canvas 高度足够大（549 格自然折行导致>1000px）', cv.height > 1000, 'h='+cv.height);
 
@@ -193,7 +194,7 @@ async function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
   win.CALB_MES_TASK.retry('n_0_1', '重试中');
   win.CALB_MES_TASK.succeed('n_0_1', { rows: 664, tookMs: 1500 });
   await wait(100);
-  const okCnt = shadow.querySelector('.taskmgr-stat.ok .v').textContent;
+  const okCnt = MS().querySelector('.taskmgr-stat.ok .v').textContent;
   test('成功计数=2（含1次重试后成功），实际='+okCnt, okCnt === '2');
 
   // 完成所有任务 → 自动截图
@@ -229,7 +230,7 @@ async function wait(ms) { return new Promise(r => setTimeout(r, ms)); }
 
   // 关闭 / 重开
   console.log('\n[关闭/重开]');
-  shadow.querySelector('.taskmgr-close').click();
+  MS().querySelector('.taskmgr-close').click();
   await wait(50);
   test('✕ 关闭后 mask display=none', mask.style.display === 'none', 'display='+mask.style.display);
   btn.click();

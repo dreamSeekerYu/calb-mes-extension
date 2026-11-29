@@ -21,9 +21,9 @@ const http = require('http');
 const puppeteer = require('puppeteer-core');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXT = path.resolve(process.argv[2] || path.join(ROOT, '../..'));
+const EXT = require('./_stage').extDir();
 const TAG = process.argv[3] || path.basename(EXT);
-const OUT = path.join(ROOT, '回归测试截图');
+const OUT = path.join(ROOT, '_artifacts');
 fs.mkdirSync(OUT, { recursive: true });
 
 const PORT = 18947;

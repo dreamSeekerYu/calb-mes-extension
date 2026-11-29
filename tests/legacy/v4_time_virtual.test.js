@@ -57,6 +57,7 @@ ev('core/api.js');
 ev('core/exporter.js');
 ev('core/taskManager.js');
 ev('core/taskOp.js');
+ev('core/planner.js');
 ev('core/taskModal.js');
 
 // ---- 注入必要的运行时依赖（mock） ----
@@ -147,16 +148,21 @@ ev('core/runner.js');
 
   measureCallLog = []; bindingCallLog = [];
 
-  // 调用 buildFilePlan 看是否包含虚拟测点
-  const files = runner.buildFilePlan({
-    measurePlan: [
-      ...w.CALB_MES_MEASURE_POINTS.map(p => ({point:p, codes: p.codes.map(c=>c.code)})),
-      ...w.CALB_MES_VIRTUAL_POINTS.map(p => ({point:p, codes: []})),
-    ],
+  // 规划校验：v4 的 runner.buildFilePlan 已并入 core/planner.js 的 buildPlan
+  const files = w.CALB_MES_PLANNER.buildPlan({
+    queryMode: 2, isManual: false, exportMode: 'merge', cpkEnabled: false,
+    measurePoints: w.CALB_MES_MEASURE_POINTS,
+    virtualPoints: w.CALB_MES_VIRTUAL_POINTS,
+    allCodes: [], codesByModel: {},
     timeSlices: [{from:'2026-10-27 00:00:00',to:'2026-10-27 08:00:00'}],
-    exportMode: 'merge', queryMode: 2, isManual: false,
     idMap: { C001: 'ID_C001', C002: 'ID_C002', V001: 'ID_V001', V002: 'ID_V002' },
-  });
+    CONFIG: w.CALB_MES_UTILS.CONFIG,
+    utils: {
+      formatDateTime: w.CALB_MES_UTILS.formatDateTime,
+      sliceArray: w.CALB_MES_UTILS.sliceArray,
+      buildFileName: w.CALB_MES_UTILS.buildFileName,
+    },
+  }).files;
   const virtualFiles = files.filter(f => f.isVirtual);
   const normalFiles = files.filter(f => !f.isVirtual);
   assertEq(normalFiles.length, 2, 'V1. 常规文件数=2');

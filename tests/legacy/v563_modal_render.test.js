@@ -19,7 +19,7 @@ const puppeteer = require('puppeteer-core');
 
 const EXT = process.env.CALB_EXT_DIR
   || path.resolve(__dirname, '../..');
-const SHOT_DIR = path.resolve(__dirname, '../回归测试截图');
+const SHOT_DIR = path.resolve(__dirname, '../_artifacts');
 if (!fs.existsSync(SHOT_DIR)) fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 const MODULES = [
@@ -166,13 +166,20 @@ function isWhite(p) { return p.r >= 250 && p.g >= 250 && p.b >= 250; }
   const modalSrc = fs.readFileSync(path.join(EXT, 'core/taskModal.js'), 'utf8');
   const baseSrc = fs.readFileSync(path.join(EXT, 'config/base.js'), 'utf8');
   t('S1 core/runner.js 不再设置 d.internal=true（v5.6.4 回退误诊过滤）', !/d\.internal\s*=\s*true/.test(runnerSrc));
-  t('S2 core/runner.js 兜底 MAX_PER_ENDPOINT 与 config 对齐（=4）', /CONFIG\.MAX_PER_ENDPOINT\)\s*\|\|\s*4/.test(runnerSrc));
-  t('S3 core/runner.js 兜底 LAUNCH_STAGGER_MS 与 config 对齐（=80）', /LAUNCH_STAGGER_MS\s*!=\s*null\)\s*\?\s*CONFIG\.LAUNCH_STAGGER_MS\s*:\s*80/.test(runnerSrc));
-  t('S4 core/runner.js 注释不再残留旧默认值（MAX_PER_ENDPOINT=2 / 250ms）',
-    !/MAX_PER_ENDPOINT=2/.test(runnerSrc) && !/LAUNCH_STAGGER_MS（默认 250ms）/.test(runnerSrc));
+  // v5.6.35：改为「两套闸门取值一致性」断言，不再写死具体数值，
+  // 避免参数每次调优（如 v5.6.20/5.6.21 的 4→3、80→150）就要改测试。
+  const numOf = (src, re) => { const m = src.match(re); return m ? Number(m[1]) : NaN; };
+  const cfgMaxPerEp = numOf(baseSrc, /MAX_PER_ENDPOINT:\s*(\d+)/);
+  const runMaxPerEp = numOf(runnerSrc, /CONFIG\.MAX_PER_ENDPOINT\)\s*\|\|\s*(\d+)/);
+  t('S2 runner 兜底 MAX_PER_ENDPOINT 与 config 对齐', runMaxPerEp === cfgMaxPerEp, `runner=${runMaxPerEp} config=${cfgMaxPerEp}`);
+  const cfgStagger = numOf(baseSrc, /LAUNCH_STAGGER_MS:\s*(\d+)/);
+  const runStagger = numOf(runnerSrc, /LAUNCH_STAGGER_MS\s*!=\s*null\)\s*\?\s*CONFIG\.LAUNCH_STAGGER_MS\s*:\s*(\d+)/);
+  t('S3 runner 兜底 LAUNCH_STAGGER_MS 与 config 对齐', runStagger === cfgStagger, `runner=${runStagger} config=${cfgStagger}`);
+  t('S4 config/base.js 关键参数在合理范围（端点并发 1~8、错峰 50~1000ms）',
+    cfgMaxPerEp >= 1 && cfgMaxPerEp <= 8 && cfgStagger >= 50 && cfgStagger <= 1000, `MAX_PER_ENDPOINT=${cfgMaxPerEp} LAUNCH_STAGGER_MS=${cfgStagger}`);
   t('S5 core/taskModal.js 无死变量 const f = vf._origF', !/const\s+f\s*=\s*vf\._origF\s*\|\|\s*\{\}/.test(modalSrc));
-  t('S6 config/base.js MAX_PER_ENDPOINT=4 且 LAUNCH_STAGGER_MS=80',
-    /MAX_PER_ENDPOINT:\s*4/.test(baseSrc) && /LAUNCH_STAGGER_MS:\s*80/.test(baseSrc));
+  t('S6 runner.js 与 config 两处闸门同时存在（防单边改动）',
+    /MAX_PER_ENDPOINT:\s*\d+/.test(baseSrc) && /CONFIG\.MAX_PER_ENDPOINT\)\s*\|\|\s*\d+/.test(runnerSrc));
 
   // ============================================================
   // 场景 A：成功状态展示正确 + 副标题 + 标题兜底 + 首帧高度

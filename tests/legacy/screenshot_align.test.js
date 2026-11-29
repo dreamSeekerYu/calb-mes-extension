@@ -11,9 +11,9 @@ const puppeteer = require('puppeteer-core');
 const { PNG } = require('pngjs');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXT = path.resolve(process.argv[2] || path.join(ROOT, '../..'));
+const EXT = require('./_stage').extDir();
 const TAG = 'screenshot_align';
-const SHOT = path.join(ROOT, '回归测试截图');
+const SHOT = path.join(ROOT, '_artifacts');
 fs.mkdirSync(SHOT, { recursive: true });
 
 const PORT = 18924;
