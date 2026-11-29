@@ -1,17 +1,35 @@
-# 测试目录
+# tests —— 回归测试
 
-本目录存放扩展的测试脚本，**不参与打包**（`tools/pack.mjs` 的白名单已排除）。
+本目录集中存放扩展的回归测试。分两部分：
 
-## 约定
+## 一、legacy/ —— 历史回归用例（已归档）
 
-- 文件名建议以 `.test.mjs` 结尾，例如 `taskModal.geometry.test.mjs`。
-- 测试脚本可直接 `import` 被 `tools/lib/paths.mjs` 暴露的路径常量定位源码。
-- 需要 DOM 环境时使用 puppeteer / jsdom，请在仓库根执行 `npm i -D <包名>` 安装（`node_modules/` 已被 git 忽略）。
+收纳历年迭代中陆续写出的独立断言脚本，共 56 个，承载了过往缺陷的回归价值
+（例如分批条位置、hover 紫框坐标、并发错峰、版本号一致性等）。
 
-## 运行
+- **运行**：`npm test`（全部）或 `node tests/run-legacy.mjs <关键字>`（筛子集）。
+- **依赖**：`npm install` 安装 devDependencies（jsdom / pngjs / puppeteer-core）。
+  legacy 脚本以 CommonJS 编写，故 `tests/legacy/package.json` 声明了 `"type": "commonjs"`。
+- **路径约定**：脚本内的扩展目录统一指向**仓库根**（即本仓库本身），
+  不再指向任何 `calb-mes-extension-vX.Y.Z` 历史目录。
 
-```bash
-node tests/<某个测试>.test.mjs
-```
+> 注意：这些脚本覆盖的是不同历史版本的界面结构与参数取值，随架构演进，
+> 部分断言已与新版本不再匹配（例如防限流参数由 200ms 改为 330ms、
+> 部分 DOM 类名调整）。实测通过率并非 100%，属预期现象——它们的价值在于
+> 「用例意图」可被复用与修订，而不是当下全部为绿。
 
-> 完整回归脚本计划在后续迭代中统一接入（如 `npm test` 串行执行本目录下全部用例）。
+## 二、后续优化方向（建议）
+
+1. **抽稳定基线**：把与版本无关的核心用例（版本号一致性、编码去重、时间分片、
+   文件名格式、分批条几何）用 Node 内置 `node:test` 重写为 `tests/unit/`，
+   接入 `npm test`，做到长期稳定为绿。
+2. **渲染类用例**：像素级验证（分批条、紫框坐标）保留在 `tests/render/`，
+   以截图产物为准，必要时人工核对。
+3. **逐步淘汰**：确认已被新用例覆盖的 legacy 脚本，可移入 `tests/legacy/_obsolete/`
+   或删除，避免长期维护成本。
+
+## 三、命名与归属
+
+- 新增用例文件名以 `.test.js` 结尾方可被 `run-legacy.mjs` 采集。
+- 一次性调试脚本（`_dbg_*`、`_diag_*`、`_probe_*`、`_repro*`）属排查期临时产物，
+  **不纳入**本仓库。

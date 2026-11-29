@@ -3,6 +3,13 @@
 本项目所有值得记录的版本变更都会写入此文件。
 版本号唯一真源为 `manifest.json`，格式遵循 Keep a Changelog 风格。
 
+## 未发布（chore）
+
+- 纳入历史回归测试：`tests/legacy/` 共 56 个脚本，内部扩展路径统一指向仓库根，接入 `npm test`。
+- 新增批量跑器 `tests/run-legacy.mjs` 与说明 `tests/README.md`。
+- 纳入口径：仅收 `.test.js` 用例；一次性调试脚本（`_dbg_*` / `_diag_*` / `_probe_*` / `_repro*`）、
+  测试截图与 `node_modules` 一律不入库。
+
 ## v5.6.34 - 2026-11-04
 
 - hover 紫框反查物理行改为遍历 `logicRows` 按 `[seg.iStart, seg.iEnd]` 区间匹配，修复分批条下紫框漂移。
