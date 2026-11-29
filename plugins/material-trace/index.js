@@ -175,23 +175,43 @@
             <div class="mt-section">
               <div class="mt-label">
                 <span>产品条码</span>
-                <span class="mt-tip">每行一条；每20条一个请求，自动串行执行（不并发）</span>
+                <span class="mt-tip">每行一条；不携带物料编码时每20条一个请求串行，携带物料编码时每300条一组串行</span>
               </div>
               <div class="mt-textarea-wrap">
                 <textarea id="mt-parent" class="mt-textarea"
-                  placeholder="请粘贴产品条码（parentMaterialLotCode），每行一条&#10;每20条拼成一个逗号分隔的请求，串行发送"></textarea>
+                  placeholder="请粘贴产品条码（parentMaterialLotCode），每行一条&#10;不携带物料编码：每20条拼成一个逗号分隔的请求，串行发送&#10;携带物料编码：每300条拼成一个逗号分隔的请求，逐物料编码串行发送"></textarea>
               </div>
               <div class="mt-info-row">
                 <div class="mt-count">
                   <span>总条数 <b id="mt-parent-total">0</b></span>
                   <span class="mt-sep">|</span>
                   <span>去重后 <b id="mt-parent-num">0</b> 条</span>
-                  <span class="mt-chip" id="mt-parent-chunk">0 次请求（每片20，串行）</span>
+                  <span class="mt-chip" id="mt-parent-chunk">0 次请求</span>
                 </div>
                 <button type="button" class="mt-clear" id="mt-parent-clear">清空</button>
               </div>
+            </div>
+
+            <div class="mt-section">
+              <div class="mt-label">
+                <span>物料编码</span>
+                <span class="mt-tip">每行一条；作为产品条码查询的副条件，可留空（单独按产品条码查询）</span>
+              </div>
+              <div class="mt-textarea-wrap">
+                <textarea id="mt-materialcode" class="mt-textarea"
+                  placeholder="请粘贴物料编码（materialCode），每行一条&#10;填写后将作为副条件，每次请求携带一个物料编码 + 300条产品条码"></textarea>
+              </div>
+              <div class="mt-info-row">
+                <div class="mt-count">
+                  <span>总条数 <b id="mt-materialcode-total">0</b></span>
+                  <span class="mt-sep">|</span>
+                  <span>去重后 <b id="mt-materialcode-num">0</b> 条</span>
+                  <span class="mt-chip" id="mt-materialcode-chunk">0 次请求</span>
+                </div>
+                <button type="button" class="mt-clear" id="mt-materialcode-clear">清空</button>
+              </div>
               <div id="mt-mutex-tip" class="mt-mutex-tip hidden">
-                💡 提示：原材料条码、客供件条码、产品条码三者互斥，同时输入会以最后一次输入所在的文本框为准。
+                💡 提示：原材料条码、客供件条码、产品条码三者互斥，同时输入会以最后一次输入所在的文本框为准；物料编码仅作为产品条码的副条件，可与产品条码同时输入。
               </div>
             </div>
           </div><!-- /mt-body -->
@@ -213,18 +233,23 @@
         const materialEl = $(root, 'mt-material');
         const kmaterialEl = $(root, 'mt-kmaterial');
         const parentEl = $(root, 'mt-parent');
+        const materialcodeEl = $(root, 'mt-materialcode');
         const materialTotal = $(root, 'mt-material-total');
         const materialNum = $(root, 'mt-material-num');
         const kmaterialTotal = $(root, 'mt-kmaterial-total');
         const kmaterialNum = $(root, 'mt-kmaterial-num');
         const parentTotal = $(root, 'mt-parent-total');
         const parentNum = $(root, 'mt-parent-num');
+        const materialcodeTotal = $(root, 'mt-materialcode-total');
+        const materialcodeNum = $(root, 'mt-materialcode-num');
         const materialChunk = $(root, 'mt-material-chunk');
         const kmaterialChunk = $(root, 'mt-kmaterial-chunk');
         const parentChunk = $(root, 'mt-parent-chunk');
+        const materialcodeChunk = $(root, 'mt-materialcode-chunk');
         const materialClear = $(root, 'mt-material-clear');
         const kmaterialClear = $(root, 'mt-kmaterial-clear');
         const parentClear = $(root, 'mt-parent-clear');
+        const materialcodeClear = $(root, 'mt-materialcode-clear');
         const mutexTip = $(root, 'mt-mutex-tip');
         const runBtn = $(root, 'mt-btn-run');
         const reasonEl = $(root, 'mt-disabled-reason');
@@ -236,7 +261,8 @@
         // 当前激活的输入框：'material' | 'kMaterial' | 'parent'；用于 run 时决定字段类型
         let activeField = null;
 
-        const PARENT_CHUNK_SIZE = 20; // 产品条码每片20条
+        const PARENT_CHUNK_SIZE_DEFAULT = 20; // 不带物料编码时：产品条码每片20条
+        const PARENT_CHUNK_SIZE_WITH_MATCODE = 300; // 携带物料编码时：产品条码每片300条
 
         function setStatus(kind, msg) {
             statusEl.className = 'mt-status ' + (kind || '');
@@ -264,28 +290,49 @@
             const m = parseAndCount(materialEl);
             const k = parseAndCount(kmaterialEl);
             const p = parseAndCount(parentEl);
+            const mc = parseAndCount(materialcodeEl);
             materialTotal.textContent = m.total;
             materialNum.textContent = m.uniq.length;
             kmaterialTotal.textContent = k.total;
             kmaterialNum.textContent = k.uniq.length;
             parentTotal.textContent = p.total;
             parentNum.textContent = p.uniq.length;
+            materialcodeTotal.textContent = mc.total;
+            materialcodeNum.textContent = mc.uniq.length;
             // 原材料/客供件：分片固定 1，每条一个请求，按去重后计算（重复条码不重复请求）
             materialChunk.textContent = m.uniq.length + ' 次请求（每片1）';
             kmaterialChunk.textContent = k.uniq.length + ' 次请求（每片1）';
-            // 产品条码：分片=20，请求次数向上取整
-            const parentReqCount = p.uniq.length > 0 ? Math.ceil(p.uniq.length / PARENT_CHUNK_SIZE) : 0;
-            parentChunk.textContent = parentReqCount + ' 次请求（每片' + PARENT_CHUNK_SIZE + '，串行）';
-            return { m, k, p };
+            // 产品条码：根据是否携带物料编码动态选择分片大小
+            const parentChunkSize = mc.uniq.length > 0 ? PARENT_CHUNK_SIZE_WITH_MATCODE : PARENT_CHUNK_SIZE_DEFAULT;
+            const parentReqCount = p.uniq.length > 0 ? Math.ceil(p.uniq.length / parentChunkSize) : 0;
+            // 携带物料编码时：每个物料编码对应一组产品条码分片请求
+            const totalParentReqs = mc.uniq.length > 0
+                ? parentReqCount * mc.uniq.length
+                : parentReqCount;
+            parentChunk.textContent = totalParentReqs + ' 次请求（每片' + parentChunkSize +
+                (mc.uniq.length > 0 ? '，' + mc.uniq.length + '个物料编码' : '，串行') + ')';
+            // 物料编码：每条单独携带，与产品条码分片笛卡尔积
+            if (mc.uniq.length > 0 && p.uniq.length > 0) {
+                materialcodeChunk.textContent = mc.uniq.length + ' 个物料编码 × ' + parentReqCount + ' 次/码';
+            } else {
+                materialcodeChunk.textContent = mc.uniq.length + ' 条（副条件）';
+            }
+            return { m, k, p, mc };
         }
 
         function refreshMutexUI() {
-            // 互斥：三个文本框的 disabled 状态
+            // 互斥：原材料、客供件、产品条码三个主查询互斥；物料编码是产品条码副条件，不互斥
             const mL = parseCodes(materialEl.value).length;
             const kL = parseCodes(kmaterialEl.value).length;
             const pL = parseCodes(parentEl.value).length;
+            const mcL = parseCodes(materialcodeEl.value).length;
             const filled = (mL > 0 ? 1 : 0) + (kL > 0 ? 1 : 0) + (pL > 0 ? 1 : 0);
-            if (filled >= 2) {
+            // 物料编码必须搭配产品条码使用：如果有物料编码但没有产品条码，提示
+            if (mcL > 0 && pL === 0 && filled === 0) {
+                mutexTip.textContent = '⚠️ 提示：物料编码是产品条码的副条件，请同时输入产品条码。';
+                mutexTip.classList.remove('hidden');
+            } else if (filled >= 2) {
+                mutexTip.textContent = '💡 提示：原材料条码、客供件条码、产品条码三者互斥，同时输入会以最后一次输入所在的文本框为准。';
                 mutexTip.classList.remove('hidden');
             } else {
                 mutexTip.classList.add('hidden');
@@ -293,30 +340,39 @@
             if (activeField === 'material' && mL > 0) {
                 kmaterialEl.disabled = true;
                 parentEl.disabled = true;
+                materialcodeEl.disabled = true;
                 materialEl.disabled = false;
             } else if (activeField === 'kMaterial' && kL > 0) {
                 materialEl.disabled = true;
                 parentEl.disabled = true;
+                materialcodeEl.disabled = true;
                 kmaterialEl.disabled = false;
             } else if (activeField === 'parent' && pL > 0) {
                 materialEl.disabled = true;
                 kmaterialEl.disabled = true;
                 parentEl.disabled = false;
+                materialcodeEl.disabled = false;
             } else {
                 materialEl.disabled = false;
                 kmaterialEl.disabled = false;
                 parentEl.disabled = false;
+                materialcodeEl.disabled = false;
             }
         }
 
         function refreshBtn() {
-            const { m, k, p } = syncCounts();
-            const total = m.uniq.length + k.uniq.length + p.uniq.length;
+            const { m, k, p, mc } = syncCounts();
+            const totalMain = m.uniq.length + k.uniq.length + p.uniq.length;
             const filled = (m.uniq.length > 0 ? 1 : 0) + (k.uniq.length > 0 ? 1 : 0) + (p.uniq.length > 0 ? 1 : 0);
             let reasons = [];
             if (state.running) reasons.push('正在查询中…');
-            else if (total === 0) reasons.push('请输入原材料条码、客供件条码或产品条码');
-            else if (filled > 1) reasons.push('三类条码互斥，请只保留一种');
+            else if (totalMain === 0) {
+                reasons.push('请输入原材料条码、客供件条码或产品条码');
+            } else if (filled > 1) {
+                reasons.push('原材料/客供件/产品条码三类互斥，请只保留一种');
+            } else if (mc.uniq.length > 0 && p.uniq.length === 0) {
+                reasons.push('物料编码需搭配产品条码使用，请输入产品条码');
+            }
             runBtn.disabled = reasons.length > 0;
             if (reasons.length) {
                 reasonEl.textContent = reasons.join('；');
@@ -328,16 +384,21 @@
             refreshMutexUI();
         }
 
-        // === 互斥输入：在一个文本框输入/聚焦时清空另外两个，activeField 切换 ===
+        // === 互斥输入：在一个文本框输入/聚焦时清空另外两个主文本框，activeField 切换 ===
+        // 物料编码是产品条码的副条件，不触发互斥清空
         // v5.6.18 P5：在 focus 事件上也清空另外两框，避免「粘贴完 A→点 B 还没输入内容就点开始查询」
         // 时出现 A 还留着内容的边界竞态；input 处理保留以支持实时按键清空。
         function clearOthers(self) {
             if (self !== 'material') materialEl.value = '';
             if (self !== 'kMaterial') kmaterialEl.value = '';
             if (self !== 'parent') parentEl.value = '';
+            // 切换主查询类型为原材料/客供件时，清空物料编码（因为只有产品条码需要它）
+            if (self === 'material' || self === 'kMaterial') {
+                materialcodeEl.value = '';
+            }
         }
         function activateField(self) {
-            // focus 激活：清空另外两框 + 切换 activeField + 重算计数/按钮
+            // focus 激活：清空另外两主框 + 切换 activeField + 重算计数/按钮
             clearOthers(self);
             activeField = self;
             refreshBtn();
@@ -345,6 +406,14 @@
         materialEl.addEventListener('focus', () => activateField('material'));
         kmaterialEl.addEventListener('focus', () => activateField('kMaterial'));
         parentEl.addEventListener('focus', () => activateField('parent'));
+        // 物料编码聚焦不切换activeField，仅作为副条件
+        materialcodeEl.addEventListener('focus', () => {
+            // 如果当前没有激活字段且产品条码为空，激活产品条码
+            if (!activeField && parseCodes(parentEl.value).length === 0) {
+                activateField('parent');
+            }
+            refreshBtn();
+        });
         materialEl.addEventListener('input', () => {
             const has = parseCodes(materialEl.value).length > 0;
             if (has) {
@@ -377,15 +446,23 @@
             } else {
                 const mHas = parseCodes(materialEl.value).length > 0;
                 const kHas = parseCodes(kmaterialEl.value).length > 0;
-                if (!mHas && !kHas) activeField = null;
+                if (!mHas && !kHas) {
+                    activeField = null;
+                    // 清空产品条码时，物料编码也清空（避免孤立副条件）
+                    materialcodeEl.value = '';
+                }
             }
+            refreshBtn();
+        });
+        materialcodeEl.addEventListener('input', () => {
+            // 输入物料编码时，不切换activeField，只重算计数
             refreshBtn();
         });
         // v5.6.18 P5：点击任一「清空」按钮 → 三框恢复 enabled，mutex 提示隐藏，按钮禁用（全空）
         function clearAll() {
-            materialEl.value = ''; kmaterialEl.value = ''; parentEl.value = '';
+            materialEl.value = ''; kmaterialEl.value = ''; parentEl.value = ''; materialcodeEl.value = '';
             activeField = null;
-            materialEl.disabled = false; kmaterialEl.disabled = false; parentEl.disabled = false;
+            materialEl.disabled = false; kmaterialEl.disabled = false; parentEl.disabled = false; materialcodeEl.disabled = false;
             refreshBtn();
         }
         materialClear.addEventListener('click', () => {
@@ -402,6 +479,11 @@
             clearAll();
             parentEl.focus();
             setStatus('', '已清空产品条码。');
+        });
+        materialcodeClear.addEventListener('click', () => {
+            materialcodeEl.value = '';
+            refreshBtn();
+            setStatus('', '已清空物料编码。');
         });
 
         // === 跨 world 注入 ===
@@ -495,7 +577,8 @@
             const m = parseAndCount(materialEl);
             const k = parseAndCount(kmaterialEl);
             const p = parseAndCount(parentEl);
-            let fieldType, codes, chunkSize;
+            const mc = parseAndCount(materialcodeEl);
+            let fieldType, codes, chunkSize, materialCodes;
             const filled = (m.uniq.length > 0 ? 1 : 0) + (k.uniq.length > 0 ? 1 : 0) + (p.uniq.length > 0 ? 1 : 0);
             if (filled !== 1) {
                 refreshBtn();
@@ -504,20 +587,26 @@
             if (p.uniq.length > 0) {
                 fieldType = 'parent';
                 codes = p.uniq;
-                chunkSize = PARENT_CHUNK_SIZE;
+                materialCodes = mc.uniq;
+                // 携带物料编码时切片300，否则默认20
+                chunkSize = materialCodes.length > 0 ? PARENT_CHUNK_SIZE_WITH_MATCODE : PARENT_CHUNK_SIZE_DEFAULT;
             } else if (m.uniq.length > 0) {
                 fieldType = 'material';
                 codes = m.uniq;
                 chunkSize = 1;
+                materialCodes = [];
             } else if (k.uniq.length > 0) {
                 fieldType = 'kMaterial';
                 codes = k.uniq;
                 chunkSize = 1;
+                materialCodes = [];
             } else {
                 refreshBtn();
                 return;
             }
             if (!codes.length) { refreshBtn(); return; }
+            // 物料编码只有在产品条码模式下有效，其他模式忽略
+            if (fieldType !== 'parent') materialCodes = [];
 
             try {
                 const ev = new CustomEvent('__calb_mes_gate_cmd__', { detail: { cmd: 'reset' } });
@@ -528,17 +617,24 @@
             runBtn.disabled = true;
             reasonEl.classList.remove('show');
             setProgress(2, '准备注入主世界…');
-            const modeLabel = fieldType === 'parent' ? '产品条码' : (fieldType === 'kMaterial' ? '客供件条码' : '原材料条码');
+            const modeLabel = fieldType === 'parent'
+                ? ('产品条码' + (materialCodes.length > 0 ? '（携带' + materialCodes.length + '个物料编码）' : ''))
+                : (fieldType === 'kMaterial' ? '客供件条码' : '原材料条码');
             const concurrencyLabel = fieldType === 'parent' ? '串行（不并发）' : '并发 6';
-            setStatus('warn', '正在启动查询（' + modeLabel + ' ' + codes.length + ' 条，分片 ' + chunkSize + '，' + concurrencyLabel + '），请稍候…');
+            const reqCount = materialCodes.length > 0
+                ? Math.ceil(codes.length / chunkSize) * materialCodes.length
+                : Math.ceil(codes.length / chunkSize);
+            setStatus('warn', '正在启动查询（' + modeLabel + ' ' + codes.length + ' 条，分片 ' + chunkSize + '，' + concurrencyLabel + '，共' + reqCount + '次请求），请稍候…');
 
             try {
                 await injectMainWorld({
                     codes: codes.join('\n'),
+                    materialCodes: materialCodes.join('\n'),
                     runtimeConfig: {
                         plugin: PLUGIN_ID,
                         fieldType: fieldType,
                         chunkSize: chunkSize,
+                        materialCodes: materialCodes,
                     },
                 });
             } catch (err) {

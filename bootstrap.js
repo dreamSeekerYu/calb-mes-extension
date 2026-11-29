@@ -22,6 +22,7 @@
     if (bootPayload) {
         // 每次新注入都覆盖 pending 配置，不保留旧值
         if (typeof bootPayload.codes === 'string') window.__CALB_MES_PENDING_CODES__ = bootPayload.codes;
+        if (typeof bootPayload.materialCodes === 'string') window.__CALB_MES_PENDING_MATERIAL_CODES__ = bootPayload.materialCodes;
         if (bootPayload.exportMode != null) window.__CALB_MES_EXPORT_MODE__ = bootPayload.exportMode;
         if (bootPayload.runtimeConfig) window.__CALB_MES_RUNTIME_CONFIG__ = bootPayload.runtimeConfig;
         // CPK开关：从面板单选传入，避免沙箱无法访问shadow DOM

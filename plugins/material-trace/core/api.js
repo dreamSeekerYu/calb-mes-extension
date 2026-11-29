@@ -123,20 +123,30 @@
     }
 
     /**
-     * 产品条码批量查询（分片=20，逗号拼接，parentTraceLevel=PACK，pagesize=10000）
+     * 产品条码批量查询
      * @param {Object} opt
-     * @param {string[]} codes 本批次的产品条码数组（长度 ≤ 20）
+     * @param {string[]} codes 本批次的产品条码数组（无物料编码时长度 ≤ 20，携带物料编码时 ≤ 300）
+     * @param {string} [materialCode] 物料编码副条件，可选
      */
-    async function queryParentBatch(opt, codes) {
+    async function queryParentBatch(opt, codes, materialCode) {
+        const chunkSize = materialCode ? 300 : 20;
         const params = {
             parentMaterialLotCode: (codes || []).join(','),
             parentTraceLevel: 'PACK',
             page: 1,
-            pagesize: 10000,
+            pagesize: materialCode ? 10 : 10000,
         };
+        // v5.6.35：携带物料编码时，附加materialCode参数
+        if (materialCode) {
+            params.materialCode = materialCode;
+        }
         const body = new URLSearchParams(params);
-        const label = '产品条码批量（' + (codes || []).length + '条）：' +
+        let label = '产品条码批量（' + (codes || []).length + '条）：' +
             ((codes && codes[0]) ? codes[0].slice(0, 24) : '') + (codes && codes.length > 1 ? '…' : '');
+        if (materialCode) {
+            label = '产品条码批量（' + codes.length + '条，物料=' + materialCode + '）：' +
+                (codes[0] ? codes[0].slice(0, 24) : '') + '…';
+        }
         // v5.6.24：产品条码最慢（批量+PACK级联），严格串行，tier='parent' → 网关 cap=1
         const callOpt = Object.assign({ label: label, traceTier: 'parent' }, opt || {});
         const json = await request(API.TRACE_QUERY, body, callOpt, 0);

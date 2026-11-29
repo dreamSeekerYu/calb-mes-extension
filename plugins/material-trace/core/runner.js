@@ -52,7 +52,9 @@
     const DEFAULT_KMATERIAL_CONCURRENCY = 4;
     const CHUNK_CODES_PER_TASK_SINGLE = 1;
     const CHUNK_CODES_PER_TASK_PARENT = 20;
+    const CHUNK_CODES_PER_TASK_PARENT_WITH_MATCODE = 300; // v5.6.35：携带物料编码时，产品条码每片300条
     const PARENT_PAGESIZE = 10000;
+    const PARENT_WITH_MATCODE_PAGESIZE = 10; // v5.6.35：携带物料编码时pagesize=10
     const SINGLE_PAGESIZE = 1000;
     // v5.6.18 H4：分批导出阈值（对齐装配实际默认 10 万行/批）；支持配置覆盖
     const DL_BATCH_ROWS_DEFAULT = 100000;
@@ -145,18 +147,18 @@
     }
 
     // ===== 文件名 =====
-    function buildExportFileName(fieldType, batchSeq, totalRows) {
+    function buildExportFileName(fieldType, batchSeq, totalRows, hasMaterialCode) {
         const date = formatDate();
         let label = '原材料条码追溯';
         if (fieldType === 'kMaterial') label = '客供件条码追溯';
-        else if (fieldType === 'parent') label = '产品条码追溯';
+        else if (fieldType === 'parent') label = hasMaterialCode ? '产品条码追溯_含物料编码' : '产品条码追溯';
         const base = label + '_' + date;
         if (batchSeq && batchSeq > 0) return base + '_第' + batchSeq + '批.xlsx';
         return base + '.xlsx';
     }
-    function fieldLabel(fieldType) {
+    function fieldLabel(fieldType, hasMaterialCode) {
         if (fieldType === 'kMaterial') return '客供件条码追溯';
-        if (fieldType === 'parent') return '产品条码追溯';
+        if (fieldType === 'parent') return hasMaterialCode ? '产品条码追溯（含物料编码）' : '产品条码追溯';
         return '原材料条码追溯';
     }
     function sheetNameFor(fieldType) {
@@ -237,14 +239,14 @@
     // ================================================================
     // flushWorker：独立异步写盘通道（Worker 优先）
     // ================================================================
-    function makeFlushWorker(fileId, fieldType) {
+    function makeFlushWorker(fileId, fieldType, hasMatCode) {
         const q = makeQueue();
         let running = false;
         let drainWaiters = [];
         const state = { seq: 0, totalExported: 0 };
         function enqueue(rows, meta) {
             state.seq++;
-            const fileName = buildExportFileName(fieldType, state.seq);
+            const fileName = buildExportFileName(fieldType, state.seq, 0, hasMatCode);
             q.push({
                 rows: rows, fileName: fileName, seq: state.seq,
                 afterTaskId: (meta && meta.afterTaskId != null) ? meta.afterTaskId : null,
@@ -409,7 +411,7 @@
                     catch (_) {}
                     if (typeof onRetry === 'function') onRetry(info);
                 }
-            }, task.codes);
+            }, task.codes, task.materialCode || null);
         } else {
             rows = await TRACE_API.queryOne({
                 onRetry: function (info) {
@@ -476,9 +478,11 @@
         let flushWorker = null;
         try {
             const rawCodes = (window.__CALB_MES_PENDING_CODES__ || '').toString();
+            const rawMaterialCodes = (window.__CALB_MES_PENDING_MATERIAL_CODES__ || '').toString();
             const _rtCfg = window.__CALB_MES_RUNTIME_CONFIG__ || {};
             const cfgFieldType = _rtCfg && _rtCfg.fieldType;
             const cfgChunkSize = Number(_rtCfg && _rtCfg.chunkSize) || 0;
+            const cfgMaterialCodes = _rtCfg && Array.isArray(_rtCfg.materialCodes) ? _rtCfg.materialCodes : [];
             let fieldType = 'material';
             if (cfgFieldType === 'kMaterial') fieldType = 'kMaterial';
             else if (cfgFieldType === 'parent') fieldType = 'parent';
@@ -489,6 +493,13 @@
             for (let i = 0; i < codes.length; i++) {
                 if (!seen.has(codes[i])) { seen.add(codes[i]); uniq.push(codes[i]); }
             }
+            // v5.6.35：解析物料编码列表（副条件，去重）
+            const materialCodes = rawMaterialCodes ? rawMaterialCodes.split(/[\r\n]+/).map(function (s) { return s.trim(); }).filter(Boolean) : cfgMaterialCodes;
+            const mcSeen = new Set();
+            const uniqMaterialCodes = [];
+            for (let i = 0; i < materialCodes.length; i++) {
+                if (!mcSeen.has(materialCodes[i])) { mcSeen.add(materialCodes[i]); uniqMaterialCodes.push(materialCodes[i]); }
+            }
             if (!uniq.length) {
                 if (fieldType === 'parent') emitError('请先输入产品条码');
                 else if (fieldType === 'kMaterial') emitError('请先输入客供件条码');
@@ -497,8 +508,9 @@
             }
 
             const isParent = (fieldType === 'parent');
+            const hasMaterialCode = isParent && uniqMaterialCodes.length > 0;
             const chunkSize = isParent
-                ? (cfgChunkSize > 0 ? cfgChunkSize : CHUNK_CODES_PER_TASK_PARENT)
+                ? (cfgChunkSize > 0 ? cfgChunkSize : (hasMaterialCode ? CHUNK_CODES_PER_TASK_PARENT_WITH_MATCODE : CHUNK_CODES_PER_TASK_PARENT))
                 : CHUNK_CODES_PER_TASK_SINGLE;
             // v5.6.24：业务层并发池按查询类型分三档，端点网关侧也会按 tier 选 cap，双层对齐：
             //   · parent（产品条码）——严格串行 concurrency=1
@@ -522,47 +534,91 @@
             }
 
             const tasks = [];
-            for (let i = 0; i < uniq.length; i += chunkSize) {
-                const sliceCodes = uniq.slice(i, Math.min(uniq.length, i + chunkSize));
-                const sliceLabel = '#' + (tasks.length + 1) + (isParent ? '（' + sliceCodes.length + '条）' : '');
-                const codeSample = isParent
-                    ? (sliceCodes.slice(0, 2).join(',') + (sliceCodes.length > 2 ? '…' : ''))
-                    : sliceCodes[0];
-                const task = {
-                    id: nextTaskId(),
-                    idx: tasks.length,
-                    fieldType: fieldType,
-                    label: isParent ? '产品条码批量查询' : (fieldType === 'kMaterial' ? '客供件条码查询' : '原材料条码查询'),
-                    code: isParent ? 'parentMaterialLotCode（逗号拼接）' : (fieldType === 'kMaterial' ? 'kMaterialLotCode' : 'materialLotCode'),
-                    sliceLabel: sliceLabel,
-                    codeSample: codeSample,
-                    meta: {
-                        kind: isParent ? 'traceParentBatch' : 'traceOne',
+            // v5.6.35：携带物料编码时，笛卡尔积生成任务（每个物料编码 × 每片产品条码）
+            if (isParent && hasMaterialCode) {
+                // 先按chunkSize切分产品条码
+                const parentSlices = [];
+                for (let i = 0; i < uniq.length; i += chunkSize) {
+                    parentSlices.push(uniq.slice(i, Math.min(uniq.length, i + chunkSize)));
+                }
+                // 每个物料编码遍历所有产品条码分片
+                for (let m = 0; m < uniqMaterialCodes.length; m++) {
+                    const matCode = uniqMaterialCodes[m];
+                    for (let s = 0; s < parentSlices.length; s++) {
+                        const sliceCodes = parentSlices[s];
+                        const sliceLabel = '#' + (tasks.length + 1) + '（' + sliceCodes.length + '条，物料=' + matCode + '）';
+                        const codeSample = sliceCodes.slice(0, 2).join(',') + (sliceCodes.length > 2 ? '…' : '');
+                        const task = {
+                            id: nextTaskId(),
+                            idx: tasks.length,
+                            fieldType: fieldType,
+                            label: '产品条码+物料编码批量查询',
+                            code: 'parentMaterialLotCode + materialCode',
+                            sliceLabel: sliceLabel,
+                            codeSample: codeSample,
+                            materialCode: matCode,
+                            meta: {
+                                kind: 'traceParentBatchWithMatCode',
+                                fieldType: fieldType,
+                                chunkIndex: tasks.length,
+                                chunkSize: chunkSize,
+                                sliceLabel: sliceLabel,
+                                codeSample: codeSample,
+                                materialCode: matCode,
+                            },
+                        };
+                        task.codes = sliceCodes;
+                        task.meta.codes = sliceCodes.slice(0, 3).join(',') + (sliceCodes.length > 3 ? '…' : '');
+                        tasks.push(task);
+                    }
+                }
+            } else {
+                // 原逻辑：无物料编码，按字段分片
+                for (let i = 0; i < uniq.length; i += chunkSize) {
+                    const sliceCodes = uniq.slice(i, Math.min(uniq.length, i + chunkSize));
+                    const sliceLabel = '#' + (tasks.length + 1) + (isParent ? '（' + sliceCodes.length + '条）' : '');
+                    const codeSample = isParent
+                        ? (sliceCodes.slice(0, 2).join(',') + (sliceCodes.length > 2 ? '…' : ''))
+                        : sliceCodes[0];
+                    const task = {
+                        id: nextTaskId(),
+                        idx: tasks.length,
                         fieldType: fieldType,
-                        chunkIndex: tasks.length,
-                        chunkSize: chunkSize,
+                        label: isParent ? '产品条码批量查询' : (fieldType === 'kMaterial' ? '客供件条码查询' : '原材料条码查询'),
+                        code: isParent ? 'parentMaterialLotCode（逗号拼接）' : (fieldType === 'kMaterial' ? 'kMaterialLotCode' : 'materialLotCode'),
                         sliceLabel: sliceLabel,
                         codeSample: codeSample,
-                    },
-                };
-                if (isParent) {
-                    task.codes = sliceCodes;
-                    task.meta.codes = sliceCodes.slice(0, 3).join(',') + (sliceCodes.length > 3 ? '…' : '');
-                } else {
-                    task.code = sliceCodes[0];
-                    task.meta.code = sliceCodes[0];
+                        meta: {
+                            kind: isParent ? 'traceParentBatch' : 'traceOne',
+                            fieldType: fieldType,
+                            chunkIndex: tasks.length,
+                            chunkSize: chunkSize,
+                            sliceLabel: sliceLabel,
+                            codeSample: codeSample,
+                        },
+                    };
+                    if (isParent) {
+                        task.codes = sliceCodes;
+                        task.meta.codes = sliceCodes.slice(0, 3).join(',') + (sliceCodes.length > 3 ? '…' : '');
+                    } else {
+                        task.code = sliceCodes[0];
+                        task.meta.code = sliceCodes[0];
+                    }
+                    tasks.push(task);
                 }
-                tasks.push(task);
             }
 
-            const fLabel = fieldLabel(fieldType);
+            const fLabel = fieldLabel(fieldType) + (hasMaterialCode ? '（含物料编码副条件）' : '');
             const modeDesc = fieldType === 'parent'
-                ? '严格串行（并发=1，20条/批）'
+                ? (hasMaterialCode
+                    ? '严格串行（并发=1，300条/批，逐物料编码查询）'
+                    : '严格串行（并发=1，20条/批）')
                 : (fieldType === 'kMaterial'
                     ? ('并发=' + concurrency + '（客供件放宽）')
                     : ('并发=' + concurrency + '（原材料保守）'));
-            addLog('INFO', fLabel + '：输入去重后 ' + uniq.length + ' 条，分片=' + chunkSize +
-                '，' + modeDesc +
+            addLog('INFO', fLabel + '：输入去重后 ' + uniq.length + ' 条产品条码' +
+                (hasMaterialCode ? ('，' + uniqMaterialCodes.length + '个物料编码') : '') +
+                '，分片=' + chunkSize + '，' + modeDesc +
                 '，共 ' + tasks.length + ' 次请求，分批阈值=' + DL_BATCH_ROWS + ' 行/批');
 
             const fileId = nextFileId();
@@ -582,13 +638,14 @@
                 cpkEnabled: false,
                 pluginId: 'material-trace',
                 fieldType: fieldType,        // 供弹窗副标题区分"原材料/客供件/产品条码追溯"
+                materialCodeCount: hasMaterialCode ? uniqMaterialCodes.length : 0,
                 timeRangeLabel: '-',
                 codeCount: uniq.length,
                 files: [fileDef],
             });
             stats.totalTasks = tasks.length;
             const modeProg = fieldType === 'parent'
-                ? '严格串行执行（每批 20 条）'
+                ? ('严格串行执行（每批 ' + chunkSize + ' 条' + (hasMaterialCode ? '，逐物料编码查询' : '') + '）')
                 : ('并发 ' + concurrency + ' 路' +
                     (fieldType === 'kMaterial' ? '（客供件放宽）' : '（原材料保守）'));
             emitProgress(5, '开始查询（共 ' + tasks.length + ' 次请求，' +
@@ -597,7 +654,7 @@
             // v5.6.18 H4：三通道架构
             TASKOP.hold('trace_query');
             TASKOP.fileExporting(fileId);
-            flushWorker = makeFlushWorker(fileId, fieldType);
+            flushWorker = makeFlushWorker(fileId, fieldType, hasMaterialCode);
             rw = makeResultWorker(fileDef, flushWorker);
             let failedCount = 0;
             let failReason = '';

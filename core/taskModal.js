@@ -555,15 +555,18 @@
 
     if (m.pluginId === 'material-trace') {
       let head;
+      const hasMaterialCode = !!(m.materialCodeCount && m.materialCodeCount > 0);
       switch (m.fieldType) {
         case 'kMaterial': head = '客供条码追溯 · 客供件条码查询'; break;
-        case 'parent':    head = '客供条码追溯 · 产品条码追溯'; break;
+        case 'parent':    head = '客供条码追溯 · 产品条码追溯' + (hasMaterialCode ? '（含物料编码）' : ''); break;
         case 'material':
         default:          head = '客供条码追溯 · 原材料条码追溯'; break;
       }
       const count = m.codeCount || 0;
-      const line = `条码：${count} 条`;
-      if (singleLine) return `${head} · 条码 ${count} 条`;
+      const matCount = m.materialCodeCount || 0;
+      let line = `条码：${count} 条`;
+      if (hasMaterialCode && m.fieldType === 'parent') line += ` · 物料编码：${matCount} 条`;
+      if (singleLine) return `${head} · 条码 ${count} 条` + (hasMaterialCode && m.fieldType === 'parent' ? ` · 物料 ${matCount} 条` : '');
       return head + nl + line + (append ? nl + '追加新任务' : '');
     }
 

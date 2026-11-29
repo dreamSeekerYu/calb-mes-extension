@@ -1,9 +1,9 @@
 {
   "manifest_version": 3,
   "name": "CALB MES 数据导出助手",
-  "version": "5.6.34",
-  "version_name": "v5.6.34",
-  "description": "v5.6.34: hover 紫框坐标与分批折断一致；点阵任务索引计算统一使用 seg.iStart 偏移，避免分批后错位；分批条真实渲染于对应折断点",
+  "version": "5.6.35",
+  "version_name": "v5.6.35",
+  "description": "v5.6.35: 客供条码追溯新增物料编码副条件输入框；携带物料编码时产品条码切片调整为300条/片，逐条物料编码查询；请求新增materialCode参数；任务弹窗、进度统计、十万行分文件规则适配",
   "minimum_chrome_version": "102",
   "permissions": [
     "scripting",

@@ -1,6 +1,6 @@
 {
   "name": "calb-mes-extension",
-  "version": "5.6.34",
+  "version": "5.6.35",
   "private": true,
   "description": "CALB MES 数据导出助手（Chrome 扩展）源码仓库 - 分层插件化架构",
   "type": "module",
