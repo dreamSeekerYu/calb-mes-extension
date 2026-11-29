@@ -122,8 +122,8 @@ function main() {
   log(C.cyan('\n[6/7] 白名单覆盖率（防漏登记）'));
   const SURFACE_DIRS = ['config', 'core', 'kernel', 'lib', 'plugins', 'shared', 'templates'];
   const NON_RUNTIME_TOP = new Set([
-    'package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md', 'LICENSE',
-    '.gitignore', '.gitattributes', '.editorconfig',
+    'package.json', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'README.md', 'CHANGELOG.md', 'LICENSE',
+    '.gitignore', '.gitattributes', '.editorconfig', '.npmrc', '.yarnrc', '.yarnrc.yml',
   ]);
   const surface = [];
   for (const d of SURFACE_DIRS) {

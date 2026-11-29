@@ -23,7 +23,7 @@ const __filename = fileURLToPath(import.meta.url);
 
 // ── 监听范围：只关心扩展本身的源码，忽略工具链与产物 ─────────────────────
 const IGNORE_TOP = new Set(['.git', '.vscode', '.dev-profile', 'dist', 'release', 'node_modules', 'tests', 'tools', 'docs']);
-const IGNORE_FILE = /^(README\.md|CHANGELOG\.md|package\.json|package-lock\.json|LICENSE)$/i;
+const IGNORE_FILE = /^(README\.md|CHANGELOG\.md|package\.json|package-lock\.json|yarn\.lock|pnpm-lock\.yaml|LICENSE)$/i;
 const IGNORE_EXT = /\.(swp|swo|tmp|log|zip|crx|pem|key|bak|orig)$/i;
 
 export function isRuntimeFile(rel) {
