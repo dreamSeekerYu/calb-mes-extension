@@ -8,6 +8,7 @@
     "verify": "node tools/verify.mjs",
     "pack": "node tools/pack.mjs",
     "build": "node tools/verify.mjs && node tools/pack.mjs",
+    "test": "node tests/run-legacy.mjs",
     "version:bump": "node tools/bump-version.mjs",
     "dev": "node tools/dev/hotreload.mjs",
     "dev:once": "node tools/dev/hotreload.mjs --once",

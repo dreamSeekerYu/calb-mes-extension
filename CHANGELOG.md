@@ -14,7 +14,7 @@
   - VS Code：新增任务「0 · 启动调试 Chrome」「7 · 热更新监听（后台）」，新增调试配置
     「① 热更新开发（推荐）」，按 F5 一条龙启动并附加调试。
   - 说明：`--disable-extensions-except` 会连带阻止调试接口加载扩展，故启动参数中刻意不使用。
-- 纳入历史回归测试：`tests/legacy/` 共 56 个脚本，内部扩展路径统一指向仓库根，接入 `npm test`。
+- 纳入历史回归测试：`tests/legacy/` 共 54 个脚本，内部扩展路径统一指向仓库根，接入 `npm test`。
 - 新增批量跑器 `tests/run-legacy.mjs` 与说明 `tests/README.md`。
 - 纳入口径：仅收 `.test.js` 用例；一次性调试脚本（`_dbg_*` / `_diag_*` / `_probe_*` / `_repro*`）、
   测试截图与 `node_modules` 一律不入库。
