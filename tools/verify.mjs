@@ -25,7 +25,7 @@ function main() {
   log(C.bold('\n[CALB MES 扩展 · 结构自检]\n'));
 
   // ── 1. manifest.json 基本校验 ──────────────────────────
-  log(C.cyan('[1/6] manifest.json 必填字段'));
+  log(C.cyan('[1/7] manifest.json 必填字段'));
   if (!fs.existsSync(MANIFEST_PATH)) {
     err('manifest.json 不存在');
     return report();
@@ -37,7 +37,7 @@ function main() {
   require(typeof m.version === 'string' && /^\d+\.\d+\.\d+$/.test(m.version), `version = ${m.version}（应为 x.y.z）`);
 
   // ── 2. 版本一致性（manifest vs package.json） ─────────
-  log(C.cyan('\n[2/6] 版本号一致性'));
+  log(C.cyan('\n[2/7] 版本号一致性'));
   let pkg = null;
   if (fs.existsSync(PKG_PATH)) {
     pkg = readJson(PKG_PATH);
@@ -56,7 +56,7 @@ function main() {
   }
 
   // ── 3. manifest 引用的文件是否都存在 ──────────────────
-  log(C.cyan('\n[3/6] manifest 引用文件存在性'));
+  log(C.cyan('\n[3/7] manifest 引用文件存在性'));
   const referenced = [];
   if (m.background?.service_worker) referenced.push(m.background.service_worker);
   if (m.background?.scripts) referenced.push(...m.background.scripts);
@@ -93,7 +93,7 @@ function main() {
   }
 
   // ── 4. 运行时白名单完整性 ─────────────────────────────
-  log(C.cyan('\n[4/6] 运行时白名单'));
+  log(C.cyan('\n[4/7] 运行时白名单'));
   try {
     const files = runtimeFileList();
     ok(`白名单登记文件 ${files.length} 个`);
@@ -112,14 +112,39 @@ function main() {
   }
 
   // ── 5. 关键文件是否落在白名单内 ───────────────────────
-  log(C.cyan('\n[5/6] 关键文件覆盖'));
+  log(C.cyan('\n[5/7] 关键文件覆盖'));
   for (const entry of RUNTIME_ENTRIES) {
     if (!exists(entry)) err(`白名单条目在源目录不存在: ${entry}`);
   }
   ok(`白名单 ${RUNTIME_ENTRIES.length} 个条目全部存在于源目录`);
 
-  // ── 6. 打包卫生 ───────────────────────────────────────
-  log(C.cyan('\n[6/6] 打包卫生'));
+  // ── 6. 白名单覆盖率：源目录里是否有"未登记"的文件（防漏） ──
+  log(C.cyan('\n[6/7] 白名单覆盖率（防漏登记）'));
+  const SURFACE_DIRS = ['config', 'core', 'kernel', 'lib', 'plugins', 'shared', 'templates'];
+  const NON_RUNTIME_TOP = new Set([
+    'package.json', 'package-lock.json', 'README.md', 'CHANGELOG.md', 'LICENSE',
+    '.gitignore', '.gitattributes', '.editorconfig',
+  ]);
+  const surface = [];
+  for (const d of SURFACE_DIRS) {
+    const abs = path.join(ROOT_DIR, d);
+    if (fs.existsSync(abs)) surface.push(...collectFiles(abs, d));
+  }
+  for (const e of fs.readdirSync(ROOT_DIR, { withFileTypes: true })) {
+    if (e.isFile() && !NON_RUNTIME_TOP.has(e.name)) surface.push(e.name);
+  }
+  const wl = new Set(runtimeFileList());
+  const uncovered = surface.filter((f) => !wl.has(f));
+  if (uncovered.length) {
+    err(
+      `以下源文件未登记进 RUNTIME_ENTRIES，打包时会被漏掉，请补登记：\n      ${uncovered.join('\n      ')}`
+    );
+  } else {
+    ok(`扩展区域 ${surface.length} 个文件全部已在白名单中登记`);
+  }
+
+  // ── 7. 打包卫生 ───────────────────────────────────────
+  log(C.cyan('\n[7/7] 打包卫生'));
   const strayInRoot = ['node_modules', '.git'].filter((d) => fs.existsSync(path.join(ROOT_DIR, d)));
   ok(`仓库根目录：${strayInRoot.length ? strayInRoot.join(', ') + '（已忽略，不会打包）' : '干净'}`);
   if (fs.existsSync(path.join(ROOT_DIR, 'dist'))) warn('存在 dist/（打包时会重建，属正常）');
