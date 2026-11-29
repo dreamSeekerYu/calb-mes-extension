@@ -11,6 +11,9 @@ node_modules
 node_modules/
 package-lock.json
 
+# ===== 开发期调试配置目录（默认放系统临时目录，这里只是兜底）=====
+.dev-profile/
+
 # ===== 测试 / 调试临时文件 =====
 screenshots/
 回归测试截图/

@@ -5,6 +5,15 @@
 
 ## 未发布（chore）
 
+- **新增开发期热更新能力**：保存源码即自动重载扩展并刷新页面，无需再手动点"重新加载"。
+  - `tools/dev/cdp.mjs`：零依赖的调试协议客户端（只依赖 Node 18+ 内置 `fetch` / `WebSocket`）。
+  - `tools/dev/chrome.mjs`：启动带调试端口的 Chrome 并自动装好本扩展。新版 Chrome 已屏蔽
+    命令行 `--load-extension`，此脚本会自动改用调试接口装入，新旧版本通用。
+  - `tools/dev/hotreload.mjs`：递归监听扩展源码（250ms 去抖），自动「重载扩展 + 刷新页面」。
+  - 新增命令：`npm run dev` / `npm run dev:chrome` / `npm run dev:once`。
+  - VS Code：新增任务「0 · 启动调试 Chrome」「7 · 热更新监听（后台）」，新增调试配置
+    「① 热更新开发（推荐）」，按 F5 一条龙启动并附加调试。
+  - 说明：`--disable-extensions-except` 会连带阻止调试接口加载扩展，故启动参数中刻意不使用。
 - 纳入历史回归测试：`tests/legacy/` 共 56 个脚本，内部扩展路径统一指向仓库根，接入 `npm test`。
 - 新增批量跑器 `tests/run-legacy.mjs` 与说明 `tests/README.md`。
 - 纳入口径：仅收 `.test.js` 用例；一次性调试脚本（`_dbg_*` / `_diag_*` / `_probe_*` / `_repro*`）、

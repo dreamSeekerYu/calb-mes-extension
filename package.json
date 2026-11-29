@@ -9,6 +9,9 @@
     "pack": "node tools/pack.mjs",
     "build": "node tools/verify.mjs && node tools/pack.mjs",
     "version:bump": "node tools/bump-version.mjs",
+    "dev": "node tools/dev/hotreload.mjs",
+    "dev:once": "node tools/dev/hotreload.mjs --once",
+    "dev:chrome": "node tools/dev/chrome.mjs",
     "clean": "node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.rmSync('release',{recursive:true,force:true});console.log('已清理 dist/ 与 release/')\""
   },
   "engines": {
