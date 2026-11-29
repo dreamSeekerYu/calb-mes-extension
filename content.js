@@ -503,6 +503,7 @@
             background: #fff; border-bottom: 1px solid #ede9fe;
             overflow-x: auto; overflow-y: hidden;
             scrollbar-width: none;
+            height: 65px;
         }
         .proj-tabs::-webkit-scrollbar { display: none; }
         .proj-tab {
@@ -556,7 +557,7 @@
                         <button class="btn btn-manage" id="btn-rule-manage" title="在备用配置页管理型号解析规则">⚙ 型号解析</button>
                     </span>
                 </div>
-                
+
                 <!-- 模式Tab切换组 -->
                 <div class="mode-tab-group">
                     <div class="mode-tab-item active" data-mode="1">
@@ -566,7 +567,7 @@
                         <span>⏰ 时间区间 + 采集项</span>
                     </div>
                 </div>
-                
+
                 <!-- 电池包编码子卡 -->
                 <div id="code-section" class="mode-section" style="margin-bottom:8px;padding:10px;border:1px solid #ede9fe;border-radius:8px;background:#faf8ff;">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
@@ -583,7 +584,7 @@
                         <span class="help-icon" tabindex="0">?<span class="tip">0 基索引，起始 5/长度 4 表示从第 6 位开始取 4 位；支持字母/数字/符号，不限字符类型。</span></span>
                     </div>
                 </div>
-                
+
                 <!-- 时间区间子卡 -->
                 <div id="time-section" class="time-range-card mode-section hidden">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
@@ -599,7 +600,7 @@
                             </select>
                         </div>
                     </div>
-                    
+
                     <!-- 快捷时间按钮 -->
                     <div class="row" style="gap:4px;margin-bottom:8px;flex-wrap:wrap;">
                         <button type="button" class="time-quick-btn" data-offset="1" data-unit="hours">近1小时</button>
@@ -609,7 +610,7 @@
                         <button type="button" class="time-quick-btn" data-offset="30" data-unit="days">近30天</button>
                         <button type="button" class="time-quick-btn" id="btn-time-clear" style="color:#dc2626;">清空</button>
                     </div>
-                    
+
                     <div class="time-fields">
                         <div>
                             <label class="time-field-label">开始时间</label>
@@ -656,13 +657,13 @@
                         <button class="btn btn-manage" id="btn-manage-configs" title="在备用配置页查看或管理「历史导入配置」" style="display:none;">📂 导入配置表</button>
                     </span>
                 </div>
-                
+
                 <!-- 配置方式Tab切换：互斥 -->
                 <div class="config-mode-tabs" style="display:flex;border-radius:8px;overflow:hidden;margin-bottom:8px;border:1px solid #e5e7eb;">
                     <div class="config-mode-tab active" data-config-mode="import" style="flex:1;text-align:center;padding:8px 0;font-size:12px;font-weight:500;cursor:pointer;background:linear-gradient(135deg,#7c6afc,#5b4cf0);color:white;">📂 导入配置表</div>
                     <div class="config-mode-tab" data-config-mode="manual" style="flex:1;text-align:center;padding:8px 0;font-size:12px;font-weight:500;cursor:pointer;background:white;color:#6b7280;">⌨️ 手动输入编码</div>
                 </div>
-                
+
                 <!-- 配置导入模式区域 -->
                 <div id="config-import-area">
                     <div class="row">
@@ -680,7 +681,7 @@
                         <button class="btn btn-link btn-sm" id="btn-clear-history-use" title="清除当前使用的配置" style="display:none;">清除</button>
                     </div>
                 </div>
-                
+
                 <!-- 手动输入采集编码区域（默认隐藏） -->
                 <div id="config-manual-area" style="display:none;">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
@@ -692,7 +693,7 @@
                     </div>
                     <div class="hint" style="margin-top:4px;font-size:11px;color:#6b7280;">💡 手动输入的采集编码全部按【非虚拟码】处理，无需配置型号，自动按输入顺序编号，导出文件名格式为「序号-采集编码_日期.xlsx」</div>
                 </div>
-                
+
                 <!-- 选中计数器：型号☑x/y、文件组☑x/y、采集项总数 -->
                 <div class="sel-stats" id="sel-stats" style="margin-top:6px;"></div>
 
@@ -1332,7 +1333,7 @@
                 refreshBtnState();
             });
         });
-        
+
         // ===== 时间组合控件：日期 + 时 + 分（分钟固定 15 分钟一档）=====
         // 需求：时/分均为下拉，分钟只提供 00/15/30/45 四档，不再逐分钟选择、也不展示秒。
         const TIME_MIN_STEP = 15;
@@ -1398,12 +1399,12 @@
         }
         // 首次绑定即填充时/分下拉（幂等，面板重绑不会重复追加）
         fillTimeOptions();
-        
+
         // 清除快捷按钮激活状态
         function clearQuickBtnActive() {
             $$('.time-quick-btn[data-offset]').forEach(btn => btn.classList.remove('active'));
         }
-        
+
         // 快捷时间按钮事件
         $$('.time-quick-btn[data-offset]').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -1412,24 +1413,24 @@
                 const now = new Date();
                 const to = new Date(now);
                 const from = new Date(now);
-                
+
                 if (unit === 'hours') {
                     from.setTime(now.getTime() - offset * 60 * 60 * 1000);
                 } else if (unit === 'days') {
                     from.setTime(now.getTime() - offset * 24 * 60 * 60 * 1000);
                 }
-                
+
                 writeTimeValue('time-from', from);
                 writeTimeValue('time-to', to);
-                
+
                 // 高亮当前选中的快捷按钮
                 $$('.time-quick-btn[data-offset]').forEach(b => b.classList.remove('active'));
                 btn.classList.add('active');
-                
+
                 refreshBtnState();
             });
         });
-        
+
         // 清空时间按钮
         $on('btn-time-clear', 'click', () => {
             clearTimeValue('time-from');
@@ -1437,7 +1438,7 @@
             clearQuickBtnActive();
             refreshBtnState();
         });
-        
+
         // ========== 切换场景时的选中状态重置（关键：保证 UI 与 state 一致，避免残留） ==========
         // 完全重置「包码解析相关」的状态——仅在切换配置模式（导入↔手动）时调用；
         // 不用于包码/时间Tab切换——时间模式下仍需保留配置表型号勾选以驱动文件组可见性。
@@ -1565,7 +1566,7 @@
                 refreshInputCounts();
             });
         });
-        
+
         // ========== 手动采集编码输入解析 ==========
         $on('manual-codes-input', 'input', (e) => {
             parseManualCodes(e.target.value);
@@ -1574,7 +1575,7 @@
             renderSelStats();
             refreshInputCounts();
         });
-        
+
         // 解析手动输入的采集编码，构造与导入配置兼容的config结构
         function parseManualCodes(text) {
             // 支持换行、逗号、分号、空格分隔，去重去空
@@ -1611,7 +1612,7 @@
                 refreshBtnState();
                 return;
             }
-            
+
             // 构造虚拟config结构，兼容现有所有查询导出流程：
             // - 使用"MANUAL"作为统一型号，所有编码按输入顺序自动编号（001开始），按非虚拟码处理
             // - 每个采集编码单独作为一个文件分组，名称就是采集编码本身
@@ -1619,7 +1620,7 @@
             const manualModel = 'MANUAL';
             state.selectedModels = new Set([manualModel]);
             state.parsedModels = { [manualModel]: state.manualCodes }; // 手动模式不需要包码解析型号
-            
+
             const groups = state.manualCodes.map((code, idx) => {
                 const fileId = String(idx + 1).padStart(3, '0'); // 三位序号：001,002,003...
                 return {
@@ -1631,13 +1632,13 @@
                     codes: [{ code: code, id: '' }], // ID后续自动查询回填
                 };
             });
-            
+
             // 手动模式下默认全选所有编码
             state.selectedFilesByFileId.clear();
             groups.forEach(g => {
                 state.selectedFilesByFileId.set(g.fileId, new Set([manualModel]));
             });
-            
+
             // 构造兼容的config结构
             state.config = {
                 fileName: '手动采集编码导出',
@@ -1654,7 +1655,7 @@
             // 手动重建 config 后立即刷新文件组 x/y 徽章
             refreshInputCounts();
         }
-        
+
         function parseCodes(text) {
             const raw = (text || '').split(/[\r\n,;，；\s\t]+/).map(s => s.trim()).filter(Boolean);
             // v5.6.26 FIX：去重。多行输入框粘贴重复包码时，UI展示/型号解析/文件分组/点阵/请求队列/结果比对
@@ -2941,7 +2942,7 @@
             const btn = $('btn-run');
             const reason = $('btn-disabled-reason');
             const reasons = [];
-            
+
             // ===== 时间区间校验（按规划第五节顺序）=====
             const now = new Date();
             const fromVal = readTimeValue('time-from');
@@ -2951,10 +2952,10 @@
             state.timeRange.from = parseDateTimeLocal(fromVal);
             state.timeRange.to = parseDateTimeLocal(toVal);
             state.sliceUnit = $('slice-unit-sel') ? $('slice-unit-sel').value : 'WEEK1';
-            
+
             // 更新模式显示
             updateQueryModeDisplay();
-            
+
             // 校验1：只填结束时间、未填开始时间 → 禁止
             if (toVal && !fromVal) {
                 reasons.push('已填结束时间但未填开始时间，结束时间不能单独使用');
@@ -2970,7 +2971,7 @@
             if (state.timeRange.to && state.timeRange.to > now) {
                 reasons.push('结束时间不能晚于当前时间');
             }
-            
+
             // ===== 时间输入框视觉反馈 & 时长显示 =====
             const timeCard = shadow.querySelector('.time-range-card');
             // 时间控件的错误态挂在组合容器上（.time-combo.error 会同时标红日期框与时/分下拉）
@@ -2978,12 +2979,12 @@
             const toInput = $('time-to');
             const durationDisplay = $('time-duration-display');
             const hintEl = $('time-range-hint');
-            
+
             // 清除之前的错误状态
             fromInput.classList.remove('error');
             toInput.classList.remove('error');
             timeCard.classList.remove('has-error');
-            
+
             const hasTimeError = reasons.some(r => r.includes('时间'));
             if (hasTimeError) {
                 timeCard.classList.add('has-error');
@@ -2998,7 +2999,7 @@
                 const diffMs = endTime - state.timeRange.from;
                 const diffHours = diffMs / (1000 * 60 * 60);
                 const diffDays = diffHours / 24;
-                
+
                 let durationText = '';
                 if (diffDays >= 1) {
                     const days = Math.floor(diffDays);
@@ -3012,7 +3013,7 @@
                     const mins = Math.round(diffMs / (1000 * 60));
                     durationText = `已选择区间：约 ${mins} 分钟`;
                 }
-                
+
                 // 预估分片数量
                 const sliceMsMap = {
                     'MIN15': 15*60*1000,
@@ -3026,18 +3027,18 @@
                 if (estSlices > 1) {
                     durationText += `，预计分 ${estSlices} 片查询`;
                 }
-                
+
                 durationDisplay.textContent = durationText;
                 durationDisplay.style.display = 'block';
             } else {
                 durationDisplay.style.display = 'none';
             }
-            
+
             // 校验4：按当前选中模式校验必填项（二选一，不再支持混合）
             const hasValidCode = state.codes.length > 0;
             const hasValidTime = !!state.timeRange.from; // 只要有开始时间就算有效时间区间
             const hasValidManualCodes = state.configMode === 'manual' && state.manualCodes && state.manualCodes.length > 0;
-            
+
             // 手动输入编码模式：同样按当前Tab（包码/时间）校验必填项，不强制时间
             if (state.configMode === 'manual') {
                 if (!hasValidManualCodes) {
@@ -3057,7 +3058,7 @@
                     reasons.push('当前选中【时间区间+采集项】模式，请选择查询时间区间');
                 }
             }
-            
+
             // L2采集项必需校验（手动模式下跳过配置表/文件分组校验，因为无配置表）
             if (state.configMode !== 'manual') {
                 if (!state.config) {
@@ -3068,7 +3069,7 @@
                     else if (!selected) reasons.push('未选中任何导出文件');
                 }
             }
-            
+
             // 模式①有包码时：校验包码型号（手动模式跳过）
             if (state.configMode !== 'manual' && state.queryMode === 1 && hasValidCode) {
                 if (!state.selectedModels.size) reasons.push('未选中任何型号');
@@ -3082,7 +3083,7 @@
                     if (!matched) reasons.push('包码中无可拉取型号（需同时：型号已选中 + 配置表存在 + 文件分组已勾选）');
                 }
             }
-            
+
             btn.disabled = reasons.length > 0 || state.running;
             if (reasons.length) { reason.textContent = reasons.join('；'); reason.style.display = 'block'; }
             else { reason.textContent = ''; reason.style.display = 'none'; }
@@ -3128,7 +3129,7 @@
                     detail: { cmd: 'reset' }
                 }));
             } catch (_) { /* gate 尚未注册时忽略（首次注入） */ }
-            
+
             // ===== 时间预处理：只填开始时间时，自动取当前时间为结束时间 =====
             const now = new Date();
             let fromVal = readTimeValue('time-from');
@@ -3145,7 +3146,7 @@
             state.timeRange.fromInput = fromVal;
             state.timeRange.toInput = toVal;
             updateQueryModeDisplay();
-            
+
             state.running = true;
             refreshBtnState();
             setStatus('', '正在准备注入…');
@@ -3174,7 +3175,7 @@
               const mapi = window.CALB_MES_TASK_MODAL;
               if (mapi && typeof mapi.show === 'function') mapi.show();
             } catch (_) {}
-            
+
             addLog(`📌 查询模式：${state.queryMode === 1 ? '① 包码+采集项' : '② 时间区间+采集项'}`, 'ok');
             if (state.queryMode === 2) {
                 addLog(`⏰ 时间区间：${fmtDT(state.timeRange.from)} ~ ${fmtDT(state.timeRange.to)}，分片步长：${state.sliceUnit}`, 'ok');
@@ -3182,7 +3183,7 @@
 
             // ===== 条件过滤 =====
             const { start, len } = state.parseRule;
-            
+
             // 手动输入采集编码模式：直接使用构造的config，走纯时间查询，不需要包码
             let eligible;
             let codesByModel = {};

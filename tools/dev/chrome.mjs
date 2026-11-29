@@ -32,17 +32,72 @@ const __dirname = path.dirname(__filename);
 export const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
 // ── 找到 Chrome 可执行文件 ─────────────────────────────────────────────
+function queryWinReg(key, value) {
+  try {
+    const r = spawnSync('reg', ['query', key, '/v', value], { encoding: 'utf16le', stdio: ['ignore', 'pipe', 'ignore'] });
+    if (r.status !== 0) return null;
+    // 注册表输出格式：  键名    REG_SZ    路径
+    const m = r.stdout.match(/REG_SZ\s+(.+?)\s*$/m);
+    if (!m) return null;
+    const p = m[1].trim().replace(/"/g, '');
+    return fs.existsSync(p) ? p : null;
+  } catch {
+    return null;
+  }
+}
+
 export function findChromeExecutable() {
   const fromEnv = process.env.CHROME_PATH || process.env.CALB_DEV_CHROME || process.env.CHROME_BIN;
   if (fromEnv && fs.existsSync(fromEnv)) return fromEnv;
 
   const abs = [];
   if (process.platform === 'win32') {
+    // 优先从注册表读取安装路径（覆盖自定义安装位置）
+    const regEntries = [
+      // Google Chrome
+      ['HKLM\\SOFTWARE\\Google\\Chrome', 'InstallDirectory'],
+      ['HKLM\\SOFTWARE\\WOW6432Node\\Google\\Chrome', 'InstallDirectory'],
+      ['HKCU\\SOFTWARE\\Google\\Chrome', 'InstallDirectory'],
+      ['HKLM\\SOFTWARE\\Clients\\StartMenuInternet\\Google Chrome.exe\\shell\\open\\command', ''],
+      // Microsoft Edge
+      ['HKLM\\SOFTWARE\\Microsoft\\Edge', 'InstallDirectory'],
+      ['HKLM\\SOFTWARE\\WOW6432Node\\Microsoft\\Edge', 'InstallDirectory'],
+      ['HKCU\\SOFTWARE\\Microsoft\\Edge', 'InstallDirectory'],
+      ['HKLM\\SOFTWARE\\Clients\\StartMenuInternet\\Microsoft Edge.exe\\shell\\open\\command', ''],
+      // Beta/Dev/Canary 渠道
+      ['HKLM\\SOFTWARE\\Google\\Chrome Beta', 'InstallDirectory'],
+      ['HKLM\\SOFTWARE\\Google\\Chrome Dev', 'InstallDirectory'],
+      ['HKLM\\SOFTWARE\\Google\\Chrome SxS', 'InstallDirectory'],
+    ];
+    for (const [key, val] of regEntries) {
+      const p = queryWinReg(key, val);
+      if (p) {
+        if (val === '') {
+          // command键值是完整命令行，提取exe路径
+          const m = p.match(/^"([^"]+)"|^(\S+\.exe)/i);
+          if (m) {
+            const exe = (m[1] || m[2]).trim();
+            if (fs.existsSync(exe)) abs.push(exe);
+          }
+        } else {
+          // InstallDirectory 是目录，拼接exe名
+          if (/edge/i.test(key)) {
+            const edgeExe = path.join(p, 'msedge.exe');
+            if (fs.existsSync(edgeExe)) abs.push(edgeExe);
+          } else {
+            const chromeExe = path.join(p, 'chrome.exe');
+            if (fs.existsSync(chromeExe)) abs.push(chromeExe);
+          }
+        }
+      }
+    }
+
     const programBases = [
       process.env['ProgramFiles'],
       process.env['ProgramFiles(x86)'],
       process.env['LOCALAPPDATA'],
       process.env['ProgramW6432'],
+      process.env['SystemDrive'] ? `${process.env['SystemDrive']}\\` : 'C:\\',
     ].filter(Boolean);
     for (const base of programBases) {
       // Google Chrome 正式/ Beta/ Dev/ Canary
@@ -53,12 +108,19 @@ export function findChromeExecutable() {
       abs.push(path.join(base, 'Microsoft', 'Edge', 'Application', 'msedge.exe'));
       abs.push(path.join(base, 'Microsoft', 'Edge Beta', 'Application', 'msedge.exe'));
       abs.push(path.join(base, 'Microsoft', 'Edge Dev', 'Application', 'msedge.exe'));
+      // 360/QQ等国内基于Chromium的浏览器兜底（极少情况用）
+      abs.push(path.join(base, '360Chrome', 'Chrome', 'Application', '360chrome.exe'));
+      abs.push(path.join(base, 'Tencent', 'QQBrowser', 'QQBrowser.exe'));
     }
     // 常见中文系统路径兜底
     abs.push(
       'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
       'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
       'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+      'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+      'D:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+      'D:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+      'D:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
     );
   } else if (process.platform === 'darwin') {
     abs.push('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome');
@@ -75,13 +137,14 @@ export function findChromeExecutable() {
       '/usr/bin/chromium',
       '/usr/bin/chromium-browser',
       '/snap/bin/chromium',
+      '/usr/bin/microsoft-edge',
     );
   }
   for (const p of abs) if (fs.existsSync(p)) return p;
 
   // 最后尝试 PATH 中的所有可能名称
   const pathNames = process.platform === 'win32'
-    ? ['chrome.exe', 'msedge.exe', 'chromium.exe']
+    ? ['chrome.exe', 'msedge.exe', 'chromium.exe', '360chrome.exe']
     : process.platform === 'darwin'
       ? ['Google Chrome', 'Microsoft Edge', 'chromium']
       : ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge'];
@@ -104,7 +167,7 @@ export function launchChrome({ port = DEFAULT_PORT, profile, repoRoot = REPO_ROO
   const exe = findChromeExecutable();
   if (!exe) {
     const hint = process.platform === 'win32'
-      ? '未在系统中找到 Chrome / Edge，请安装后重试，或通过环境变量 CHROME_PATH 指定浏览器可执行文件路径'
+      ? '未在系统中找到 Chrome / Edge，请确认已安装；若装在非标准路径，可执行 set CHROME_PATH=D:\\你的路径\\chrome.exe 再运行 yarn dev'
       : '未在系统中找到 Chrome / Chromium / Edge，请安装后重试，或通过环境变量 CHROME_PATH 指定浏览器可执行文件路径';
     throw new Error(hint);
   }
