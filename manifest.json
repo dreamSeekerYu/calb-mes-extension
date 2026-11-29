@@ -1,0 +1,73 @@
+{
+  "manifest_version": 3,
+  "name": "CALB MES 数据导出助手",
+  "version": "5.6.34",
+  "version_name": "v5.6.34",
+  "description": "v5.6.34: hover 紫框坐标与分批折断一致；点阵任务索引计算统一使用 seg.iStart 偏移，避免分批后错位；分批条真实渲染于对应折断点",
+  "minimum_chrome_version": "102",
+  "permissions": [
+    "scripting",
+    "storage",
+    "tabs"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "lib/xlsx.mini.min.js",
+        "shared/queue.js",
+        "shared/endpoint-gate.js",
+        "core/taskStyle.js",
+        "core/taskManager.js",
+        "core/taskModal.js",
+        "core/runLogger.js",
+        "kernel/plugin-host.js",
+        "plugins/product-measure/index.js",
+        "plugins/material-trace/index.js",
+        "plugins/assembly-actual/index.js",
+        "content.js"
+      ],
+      "run_at": "document_idle",
+      "all_frames": false
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "bootstrap.js",
+        "console-hook.js",
+        "lib/*.js",
+        "shared/*.js",
+        "config/*.js",
+        "core/*.js",
+        "kernel/*.js",
+        "plugins/**/*.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    },
+    {
+      "resources": [
+        "templates/*.xlsx"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ],
+  "icons": {
+    "16": "icon16.png",
+    "48": "icon48.png",
+    "128": "icon128.png"
+  }
+}

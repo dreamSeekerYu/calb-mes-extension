@@ -1,0 +1,23 @@
+{
+  "name": "calb-mes-extension",
+  "version": "5.6.34",
+  "private": true,
+  "description": "CALB MES 数据导出助手（Chrome 扩展）源码仓库 - 分层插件化架构",
+  "type": "module",
+  "scripts": {
+    "verify": "node tools/verify.mjs",
+    "pack": "node tools/pack.mjs",
+    "build": "node tools/verify.mjs && node tools/pack.mjs",
+    "version:bump": "node tools/bump-version.mjs",
+    "clean": "node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.rmSync('release',{recursive:true,force:true});console.log('已清理 dist/ 与 release/')\""
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "chrome-extension",
+    "manifest-v3",
+    "calb",
+    "mes"
+  ]
+}

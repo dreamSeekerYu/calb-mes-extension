@@ -1,0 +1,72 @@
+{
+  // VS Code 任务：Ctrl+Shift+B 默认执行"自检 + 打包"，其余任务在
+  // 命令面板 → "Tasks: Run Task" 中可选。
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "1 · 结构自检 (verify)",
+      "type": "npm",
+      "script": "verify",
+      "problemMatcher": [],
+      "group": "test",
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "2 · 打包扩展 (pack)",
+      "type": "npm",
+      "script": "pack",
+      "problemMatcher": [],
+      "group": "build",
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "3 · 自检 + 打包 (build)  ★默认",
+      "type": "npm",
+      "script": "build",
+      "problemMatcher": [],
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "4 · 版本号升级 → 打包 → 打 tag",
+      "type": "shell",
+      "command": "node tools/bump-version.mjs ${input:version} --note \"${input:note}\" && node tools/verify.mjs && node tools/pack.mjs && git add -A && git commit -m \"chore(release): v${input:version}\" && git tag \"v${input:version}\"",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "5 · Git 提交（输入提交信息）",
+      "type": "shell",
+      "command": "git add -A && git commit -m \"${input:commitMsg}\"",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    },
+    {
+      "label": "6 · 查看当前版本与状态",
+      "type": "shell",
+      "command": "echo '=== manifest 版本 ===' && node -e \"console.log(require('./manifest.json').version)\" && echo '=== git 状态 ===' && git status -sb && echo '=== 最近 tag ===' && git tag --sort=-v:refname | head -5",
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared", "clear": true }
+    }
+  ],
+  "inputs": [
+    {
+      "id": "version",
+      "type": "promptString",
+      "description": "新版本号，格式 x.y.z（例：5.6.35）",
+      "default": ""
+    },
+    {
+      "id": "note",
+      "type": "promptString",
+      "description": "本次版本变更说明（写入 manifest.description 与 CHANGELOG）",
+      "default": ""
+    },
+    {
+      "id": "commitMsg",
+      "type": "promptString",
+      "description": "提交信息，建议用 fix: / feat: / chore: 前缀",
+      "default": "fix: "
+    }
+  ]
+}

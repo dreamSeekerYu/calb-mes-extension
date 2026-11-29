@@ -1,0 +1,41 @@
+{
+  // ── 隐藏构建产物与噪音文件，让资源管理器只显示源码 ──
+  "files.exclude": {
+    "dist/": true,
+    "release/": true,
+    "node_modules/": true,
+    "**/*.zip": true,
+    "**/*.crx": true
+  },
+  "search.exclude": {
+    "dist": true,
+    "release": true,
+    "node_modules": true,
+    "lib/xlsx.mini.min.js": true
+  },
+
+  // ── 编辑风格：与扩展源码保持一致（2 空格、LF、去尾空格） ──
+  "editor.tabSize": 2,
+  "editor.insertSpaces": true,
+  "editor.detectIndentation": false,
+  "editor.formatOnSave": false,
+  "files.eol": "\n",
+  "files.trimTrailingWhitespace": true,
+  "files.insertFinalNewline": true,
+  "files.trimFinalNewlines": true,
+
+  // ── 把 manifest.json 按 JSON 校验 ──
+  "files.associations": {
+    "manifest.json": "json"
+  },
+
+  // ── Git 相关 ──
+  "git.autofetch": true,
+  "git.confirmSync": false,
+  "git.enableSmartCommit": true,
+  "git.postCommitCommand": "none",
+
+  // ── 面板 / 资源管理器排序 ──
+  "explorer.sortOrder": "type",
+  "explorer.compactFolders": false
+}

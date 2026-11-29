@@ -1,0 +1,30 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      // 以独立调试实例启动 Chrome，并自动加载本仓库目录作为扩展。
+      // 断点可直接下在 content.js / core/*.js 等源码里。
+      // —— 请把下面的 url 改成你们 MES 系统的实际地址（或先留 example 再手动导航）。
+      "name": "调试扩展 · 启动 Chrome 并加载本目录",
+      "type": "chrome",
+      "request": "launch",
+      "url": "https://www.example.com/",
+      "runtimeArgs": [
+        "--load-extension=${workspaceFolder}",
+        "--disable-extensions-except=${workspaceFolder}"
+      ],
+      "sourceMaps": false,
+      "webRoot": "${workspaceFolder}"
+    },
+    {
+      // 手动启动带远程调试端口的 Chrome 后再 attach（适合已登录、已开好页面的场景）：
+      //   chrome --remote-debugging-port=9222 --load-extension=<本目录>
+      "name": "调试扩展 · 附加到 9222 端口 Chrome",
+      "type": "chrome",
+      "request": "attach",
+      "port": 9222,
+      "address": "localhost",
+      "webRoot": "${workspaceFolder}"
+    }
+  ]
+}

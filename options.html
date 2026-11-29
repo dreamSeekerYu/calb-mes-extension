@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>CALB MES 数据导出助手 — 备用配置</title>
+<style>
+  * { box-sizing: border-box; }
+  /* ===== 滚动条美化 ===== */
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: #c4b5fd #f5f3ff; }
+  }
+  *::-webkit-scrollbar { width: 8px; height: 8px; }
+  *::-webkit-scrollbar-track { background: #f5f3ff; border-radius: 4px; }
+  *::-webkit-scrollbar-thumb {
+    background: linear-gradient(180deg, #c4b5fd, #a78bfa);
+    border-radius: 4px;
+  }
+  *::-webkit-scrollbar-thumb:hover { background: #7c3aed; }
+  *::-webkit-scrollbar-corner { background: transparent; }
+  body {
+    margin: 0; padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #f5f7fb; color: #1f2937;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .sub { color: #6b7280; font-size: 13px; margin-bottom: 24px; }
+
+  /* ===== 顶层分区切换（通用设置 / 页面级设置） ===== */
+  .top-tabs {
+    display: flex; gap: 8px; margin-bottom: 20px;
+    background: #fff; padding: 6px; border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
+  }
+  .top-tab {
+    flex: 1; padding: 12px 16px; border: none; background: transparent;
+    border-radius: 8px; cursor: pointer; font-size: 14px; font-weight: 500;
+    color: #6b7280; transition: all .15s; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .top-tab .top-tab-icon { font-size: 20px; line-height: 1; }
+  .top-tab:hover { background: #f5f3ff; color: #5b4cf0; }
+  .top-tab.active {
+    background: linear-gradient(135deg, #6d5efc, #8b5cf6);
+    color: #fff; box-shadow: 0 4px 12px rgba(109,94,252,.3);
+  }
+  .top-pane { display: none; }
+  .top-pane.active { display: block; }
+
+  /* ===== 页面级设置内部的页签（产品加工/装配实际/...） ===== */
+  .page-tabs {
+    display: flex; gap: 4px; margin-bottom: 20px; padding: 4px;
+    background: #fff; border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
+    overflow-x: auto;
+  }
+  .page-tab {
+    flex: 1; padding: 10px 18px; border: none; background: transparent;
+    border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 500;
+    color: #6b7280; transition: all .15s; font-family: inherit;
+    white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 6px;
+    min-width: 140px;
+  }
+  .page-tab:hover { background: #f5f3ff; color: #5b4cf0; }
+  .page-tab.active {
+    background: #ede9fe; color: #5b21b6; font-weight: 600;
+  }
+  .page-pane { display: none; }
+  .page-pane.active { display: block; }
+  .page-section-title {
+    font-size: 14px; font-weight: 600; color: #4b5563;
+    margin: 0 0 12px; padding: 0 4px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .page-section-title::after {
+    content: ""; flex: 1; height: 1px; background: #e5e7eb;
+  }
+  .page-section-hint {
+    font-size: 12px; color: #9ca3af; font-weight: 400;
+    padding: 8px 14px; background: #f9fafb; border-radius: 6px;
+    margin-bottom: 16px; line-height: 1.6;
+    border-left: 3px solid #c4b5fd;
+  }
+
+  /* ===== 卡片 ===== */
+  .card {
+    background: #fff; border-radius: 10px; padding: 20px 24px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 12px rgba(0,0,0,.04);
+    margin-bottom: 20px;
+    scroll-margin-top: 16px;
+  }
+  @keyframes cardFocusGlow {
+    0%   { background-color: #f1edff; }
+    100% { background-color: #ffffff; }
+  }
+  .card.card-focus {
+    outline: 2px solid #6d5efc;
+    outline-offset: 3px;
+    animation: cardFocusGlow 1.6s ease-out 1;
+  }
+  .card h2 { font-size: 16px; margin: 0 0 12px; }
+  .card h2 .hint { font-size: 12px; color: #9ca3af; font-weight: normal; margin-left: 8px; }
+  .field { margin-bottom: 14px; }
+  .field label { display: block; font-size: 13px; color: #374151; margin-bottom: 6px; }
+  .field input[type=text], .field input[type=number], .field select {
+    width: 100%; padding: 8px 10px; font-size: 13px;
+    border: 1px solid #d1d5db; border-radius: 6px; outline: none;
+    transition: border-color .15s;
+    background: #fff;
+  }
+  .field input[type=number] { width: 120px; display: inline-block; margin-right: 10px; }
+  .field input:focus, .field select:focus { border-color: #6d5efc; box-shadow: 0 0 0 3px rgba(109,94,252,.12); }
+  .field .desc { font-size: 12px; color: #9ca3af; margin-top: 4px; }
+  .row { display: flex; gap: 12px; }
+  .row .field { flex: 1; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 7px 14px; font-size: 13px; border-radius: 6px; cursor: pointer;
+    border: 1px solid transparent; transition: all .15s;
+    margin-right: 8px; margin-bottom: 4px;
+  }
+  .btn-primary { background: #6d5efc; color: #fff; }
+  .btn-primary:hover { background: #5a4aee; }
+  .btn-ghost { background: #fff; color: #4b5563; border-color: #d1d5db; }
+  .btn-ghost:hover { background: #f3f4f6; border-color: #9ca3af; }
+  .btn-danger { background: #fff; color: #dc2626; border-color: #fecaca; }
+  .btn-danger:hover { background: #fef2f2; }
+  .btn-link { background: transparent; color: #6d5efc; border: none; padding: 4px 8px; }
+  .btn-sm { padding: 4px 10px; font-size: 12px; }
+  .actions { margin-top: 10px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #eef0f4; vertical-align: top; }
+  th { font-weight: 600; color: #6b7280; font-size: 12px; background: #fafbfc; }
+  .tag { display: inline-block; padding: 2px 8px; font-size: 11px; background: #eef2ff; color: #4f46e5; border-radius: 4px; margin-right: 4px; }
+  .tag.default { background: #dcfce7; color: #15803d; }
+  .tag.code-default { background: #fef3c7; color: #92400e; }
+  .tag.builtin { background: #f3e8ff; color: #7e22ce; }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }
+  .op { white-space: nowrap; }
+  .empty { padding: 20px; text-align: center; color: #9ca3af; font-size: 13px; display: none; }
+  .detail { margin-top: 6px; display: none; background: #f9fafb; border-radius: 6px; padding: 10px; font-size: 12px; }
+  .detail.open { display: block; }
+  .detail pre { margin: 0; white-space: pre-wrap; word-break: break-all; font-family: "SFMono-Regular", Consolas, Menlo, monospace; font-size: 12px; color: #374151; line-height: 1.6; }
+  .detail .check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 6px; margin-top: 8px; }
+  .detail .check-grid label { display: flex; align-items: center; gap: 4px; font-size: 12px; padding: 4px 6px; border-radius: 4px; cursor: pointer; }
+  .detail .check-grid label:hover { background: #eef2ff; }
+  .detail .check-grid input[type=checkbox] { margin: 0; }
+  .chk { display: block; margin-top: 6px; font-size: 13px; color: #374151; cursor: pointer; }
+  .alias { font-weight: 500; color: #4f46e5; }
+  .footer-note { text-align: center; color: #9ca3af; font-size: 12px; margin-top: 32px; }
+  .toast {
+    position: fixed; top: 20px; left: 50%; transform: translateX(-50%) translateY(-80px);
+    background: #323232; color: #fff; padding: 10px 20px; border-radius: 6px; font-size: 13px;
+    opacity: 0; transition: transform .2s, opacity .2s; z-index: 1000;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+  .toast.error { background: #dc2626; }
+  .inline-add { display: flex; gap: 8px; align-items: center; padding: 12px; background: #f9fafb; border-radius: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .inline-add input[type=text], .inline-add input[type=number] { padding: 6px 8px; font-size: 13px; }
+  .inline-add label { font-size: 12px; color: #6b7280; margin-right: 4px; }
+
+  /* ===== 开关 ===== */
+  .switch-line { display: flex; align-items: flex-start; gap: 10px; }
+  .switch-text { flex: 1 1 auto; min-width: 0; font-size: 13px; color: #374151; line-height: 20px; }
+  .switch-text > b { font-weight: 600; }
+  .switch-desc { font-size: 12px; color: #9ca3af; font-weight: normal; margin-left: 2px; }
+  .calb-switch {
+    position: relative; display: inline-flex; align-items: center; cursor: pointer;
+    user-select: none; flex: none; padding: 2px; margin-bottom: 0;
+    align-self: flex-start; margin-top: -4px;
+  }
+  .field .calb-switch { display: inline-flex; }
+  .calb-switch input { position: absolute; opacity: 0; width: 0; height: 0; margin: 0; pointer-events: none; }
+  .calb-switch .track {
+    position: relative; width: 46px; height: 24px; border-radius: 12px;
+    background: #cbd5e1; transition: background .2s ease; flex: none;
+  }
+  .calb-switch .track .txt {
+    position: absolute; top: 0; height: 100%; display: flex; align-items: center;
+    font-size: 10px; font-weight: 700; letter-spacing: .4px; transition: opacity .18s ease;
+  }
+  .calb-switch .track .txt.on { left: 7px; color: #fff; opacity: 0; }
+  .calb-switch .track .txt.off { right: 7px; color: #64748b; opacity: 1; }
+  .calb-switch .track::after {
+    content: ''; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px;
+    border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(15,23,42,.3);
+    transition: transform .2s cubic-bezier(.4,0,.2,1);
+  }
+  .calb-switch input:checked + .track { background: #3b82f6; }
+  .calb-switch input:checked + .track::after { transform: translateX(22px); }
+  .calb-switch input:checked + .track .txt.on { opacity: 1; }
+  .calb-switch input:checked + .track .txt.off { opacity: 0; }
+  .calb-switch input:focus-visible + .track { box-shadow: 0 0 0 3px rgba(59,130,246,.35); }
+  .switch-state { font-size: 12px; font-weight: 600; color: #6b7280; margin-left: 6px; }
+  .switch-state.on { color: #2563eb; }
+
+  /* ===== 配置详情模态弹窗 ===== */
+  .modal-mask {
+    position: fixed; inset: 0; background: rgba(15,23,42,.45);
+    display: none; align-items: center; justify-content: center;
+    z-index: 2000; padding: 24px;
+  }
+  .modal-mask.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 12px; width: 960px; max-width: 100%;
+    max-height: calc(100vh - 48px); display: flex; flex-direction: column;
+    box-shadow: 0 20px 60px rgba(0,0,0,.25); overflow: hidden;
+  }
+  .modal-header {
+    padding: 16px 20px; border-bottom: 1px solid #eef0f4;
+    display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  }
+  .modal-title { font-size: 16px; font-weight: 600; color: #111827; }
+  .modal-meta { font-size: 12px; color: #6b7280; margin-top: 6px; line-height: 1.7; }
+  .modal-close {
+    flex-shrink: 0; width: 30px; height: 30px; border: none; background: transparent;
+    font-size: 22px; color: #6b7280; cursor: pointer; border-radius: 6px; line-height: 1;
+  }
+  .modal-close:hover { background: #f3f4f6; color: #111827; }
+  .modal-body { flex: 1; overflow: hidden; display: flex; flex-direction: column; min-height: 0; }
+  .sheet-tabs {
+    display: flex; gap: 2px; padding: 8px 12px 0;
+    border-bottom: 1px solid #eef0f4; background: #fafbfc;
+    overflow-x: auto; flex-shrink: 0;
+  }
+  .sheet-tab {
+    padding: 8px 16px; font-size: 13px; cursor: pointer; border: 1px solid transparent;
+    border-bottom: none; border-radius: 8px 8px 0 0; color: #4b5563;
+    background: transparent; white-space: nowrap; font-family: inherit;
+    position: relative; bottom: -1px;
+  }
+  .sheet-tab:hover { background: #eef2ff; color: #4f46e5; }
+  .sheet-tab.active {
+    background: #fff; color: #4f46e5; font-weight: 600;
+    border-color: #eef0f4;
+  }
+  .sheet-tab.active::after {
+    content: ""; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; background: #6d5efc;
+  }
+  #cdm-panes { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #fff; }
+  .sheet-pane {
+    flex: 1; min-height: 0;
+    overflow: auto;
+    padding: 0; background: #fff; display: none;
+    scrollbar-width: thin; scrollbar-color: #c4b5fd #f5f3ff;
+    overscroll-behavior: contain;
+  }
+  .sheet-pane.active { display: block; }
+  .sheet-pane::-webkit-scrollbar { width: 6px; height: 6px; }
+  .sheet-pane::-webkit-scrollbar-track { background: #f5f3ff; border-radius: 3px; }
+  .sheet-pane::-webkit-scrollbar-thumb { background: linear-gradient(180deg, #c4b5fd, #a78bfa); border-radius: 3px; }
+  .sheet-pane::-webkit-scrollbar-thumb:hover { background: #7c3aed; }
+  .sheet-pane::-webkit-scrollbar-corner { background: #ede9fe; }
+  .sheet-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; table-layout: auto; }
+  .sheet-table th, .sheet-table td {
+    padding: 8px 12px; border-right: 1px solid #f3f4f6; border-bottom: 1px solid #f3f4f6;
+    white-space: nowrap; text-align: left; vertical-align: middle;
+  }
+  .sheet-table th {
+    background: #f8fafc; font-weight: 600; color: #374151; font-size: 12px;
+    position: sticky; top: 0; z-index: 2; border-bottom: 2px solid #e5e7eb;
+  }
+  .sheet-table tr:nth-child(even) td { background: #fbfcfe; }
+  .sheet-table tr:hover td { background: #eef2ff; }
+  .sheet-table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .sheet-table td.centered { text-align: center; }
+  .vbadge {
+    display: inline-block; padding: 2px 8px; font-size: 11px;
+    background: #ede9fe; color: #6d28d9; border-radius: 10px;
+  }
+  .empty-cell { color: #d1d5db; }
+  .na-tip { font-size: 11px; color: #9ca3af; margin-left: 4px; }
+
+  /* ===== 标准模板下载卡片 ===== */
+  .tpl-box {
+    display: flex; flex-direction: column; gap: 12px;
+    padding: 16px 18px; background: #f7f6ff;
+    border: 1px solid #e6e2ff; border-radius: 8px;
+  }
+  .tpl-row { display: flex; align-items: flex-start; gap: 16px; }
+  .tpl-icon { font-size: 28px; line-height: 1; flex-shrink: 0; margin-top: 2px; }
+  .tpl-main { flex: 1; min-width: 0; }
+  .tpl-name { font-size: 14px; font-weight: 600; color: #1f2937; }
+  .tpl-size { font-size: 12px; font-weight: 400; color: #9ca3af; }
+  .tpl-desc { font-size: 12px; color: #6b7280; margin-top: 4px; line-height: 1.6; }
+  .tpl-cols { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .tpl-cols code {
+    font-size: 11px; color: #4f46e5; background: #fff;
+    border: 1px solid #e6e2ff; border-radius: 4px; padding: 2px 6px;
+    font-family: Consolas, Monaco, "Courier New", monospace;
+  }
+  .tpl-cols code.req {
+    color: #b91c1c; background: #fef2f2; border-color: #fecaca; font-weight: 600;
+  }
+  .tpl-cols code.req::before { content: "★ "; }
+  .tpl-cols code.opt {
+    color: #6b7280; background: #f9fafb; border-color: #e5e7eb;
+  }
+  .tpl-notice {
+    background: #fff7ed; border: 1px solid #fed7aa; border-radius: 6px;
+    padding: 10px 14px; font-size: 12px; color: #9a3412; line-height: 1.8;
+  }
+  .tpl-notice-title { font-weight: 600; color: #c2410c; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+  .tpl-notice ul { margin: 0; padding-left: 20px; }
+  .tpl-notice li { margin: 2px 0; }
+  .tpl-notice li b { color: #c2410c; }
+  .tpl-btn-row { display: flex; justify-content: flex-end; }
+  #downloadTemplate { flex-shrink: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>CALB MES 数据导出助手 · 备用配置</h1>
+  <div class="sub">管理接口地址、配置表标准模板、型号解析规则、历史导入配置、采集项导出列与默认导出选项、采集编码 ID 缓存。配置修改后实时生效，无需刷新业务页面。</div>
+
+  <!-- ========== 顶层分区切换 ========== -->
+  <div class="top-tabs" role="tablist">
+    <button type="button" class="top-tab active" data-top="general" role="tab">
+      <span class="top-tab-icon">⚙️</span>
+      <span>通用设置</span>
+    </button>
+    <button type="button" class="top-tab" data-top="page" role="tab">
+      <span class="top-tab-icon">📑</span>
+      <span>页面级设置</span>
+    </button>
+  </div>
+
+  <!-- ========== 通用设置 ========== -->
+  <div class="top-pane active" data-top-pane="general">
+
+    <!-- 接口地址 -->
+    <div class="card">
+      <h2>接口地址 <span class="hint">BASE_URL 自动跟随当前页面地址，无需手动配置</span></h2>
+      <div class="field">
+        <label>服务根地址 BASE_URL</label>
+        <input type="text" id="baseUrl" placeholder="自动跟随当前页面" readonly disabled style="background:#f3f4f6;cursor:not-allowed;color:#6b7280;">
+        <div style="font-size:12px;color:#6b7280;margin-top:4px;">ℹ️ 服务根地址自动跟随当前打开的 MES 页面域名（含应用上下文路径自动识别），不可手动修改，避免环境切换导致地址错配。</div>
+      </div>
+      <div class="field">
+        <label>产品加工参数查询</label>
+        <input type="text" id="measurePath" placeholder="/report/product/data/query/ui">
+      </div>
+      <div class="field">
+        <label>通过绑定关系查询虚拟码</label>
+        <input type="text" id="virtualPath" placeholder="/calb/ly/product/binding/relation/query">
+      </div>
+      <div class="field">
+        <label>采集编码ID查询</label>
+        <input type="text" id="tagIdPath" placeholder="/report/data/record/tag/query">
+      </div>
+      <div class="field">
+        <div class="switch-line">
+          <label class="calb-switch">
+            <input type="checkbox" id="forceSerial">
+            <span class="track"><span class="txt on">On</span><span class="txt off">Off</span></span>
+          </label>
+          <span class="switch-text" title="开启后同一时刻只允许 1 个请求在飞，任何接口（数据查询 / 虚拟码绑定 / 动态追加任务）都共用同一条串行通道；同文件的请求仍优先执行。"><b>强制单路串行查询</b><span id="forceSerialTxt" class="switch-state">已关闭</span><span class="switch-desc">开启后所有接口共用一条串行通道，同一时刻仅 1 个请求在飞，同文件请求优先。</span></span>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="saveApi">保存接口配置</button>
+        <button class="btn btn-ghost" id="resetApi">恢复默认</button>
+      </div>
+    </div>
+
+    <!-- 默认启动 Tab -->
+    <div class="card" id="default-tab-card">
+      <h2>默认启动 Tab <span class="hint">打开助手面板时默认展示的查询页面</span></h2>
+      <div class="field">
+        <label>打开助手面板时，默认展示</label>
+        <select id="defaultTab">
+          <option value="product-measure">📊 产品加工参数查询</option>
+          <option value="assembly-actual">🔧 装配实际</option>
+          <option value="material-trace">🔗 客供条码追溯</option>
+        </select>
+        <div style="font-size:12px;color:#6b7280;margin-top:4px;">ℹ️ 保存后，下次点击悬浮球打开助手时将直接切到所选 Tab；后续新增查询页面时会自动出现在下拉列表中。</div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="saveDefaultTab">保存</button>
+      </div>
+    </div>
+
+    <!-- 关于 -->
+    <div class="card">
+      <h2>关于</h2>
+      <div style="font-size:13px; color:#4b5563; line-height:1.8;">
+        · 版本：v<span class="app-version">-</span><br>
+        · 页面注入：所有 HTTP/HTTPS 页面右上角出现紫色悬浮按钮（快捷键 Ctrl+Shift+K）<br>
+        · 配置外置：通过导入 .xlsx 配置表驱动测点集合<br>
+        · ID 查询：严格链式串行，不并发<br>
+        · 缓存：chrome.storage.local，跨页面/跨域共享
+      </div>
+    </div>
+
+  </div><!-- /通用设置 -->
+
+  <!-- ========== 页面级设置 ========== -->
+  <div class="top-pane" data-top-pane="page">
+
+    <!-- 页签：产品加工参数 / 装配实际 / ...（后续新增页面只需在此追加 .page-tab） -->
+    <div class="page-tabs" role="tablist">
+      <button type="button" class="page-tab active" data-page="pm" role="tab">
+        <span>🏭</span><span>产品加工参数</span>
+      </button>
+      <button type="button" class="page-tab" data-page="asm" role="tab">
+        <span>🔧</span><span>装配实际</span>
+      </button>
+    </div>
+
+    <!-- ===== 产品加工参数 ===== -->
+    <div class="page-pane active" data-page-pane="pm">
+
+      <div class="page-section-hint">
+        本页配置仅对「产品加工参数」查询生效，不影响装配实际。包含型号解析规则、导入配置历史、配置表标准模板、导出列配置、默认导出规则与采集编码 ID 缓存。
+      </div>
+
+      <!-- 型号解析规则 -->
+      <div class="card" id="parse-rule">
+        <h2>型号解析规则 <span class="hint">从电池包码中截取型号的位置与长度；支持字母/数字/符号任意字符</span></h2>
+        <div class="desc" style="font-size:12px;color:#6b7280;margin-bottom:8px;">
+          · 起始位置：0 基索引（第 6 位 = 起始 5）；长度：截取的字符数（任意字符类型均可识别）<br>
+          · 已设默认项：面板重新打开 / 页面刷新后自动选中该默认项（面板内手动切换优先于更早设置的默认项）<br>
+          · 不指定默认项时，面板自动使用最近一次记录；没有任何历史记录时使用代码原始默认（起始 5 / 长度 4）
+        </div>
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>创建时间</th>
+              <th>别名</th>
+              <th>起始位置</th>
+              <th>长度</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="ruleBody"></tbody>
+        </table>
+        </div>
+        <div id="ruleEmpty" class="empty">暂无自定义规则记录</div>
+        <div class="inline-add">
+          <label>新增规则：</label>
+          起始 <input type="number" id="newRuleStart" min="0" value="5" style="width:80px;">
+          长度 <input type="number" id="newRuleLen" min="1" value="4" style="width:80px;">
+          别名 <input type="text" id="newRuleAlias" placeholder="可选" style="flex:1;min-width:120px;">
+          <button class="btn btn-primary" id="addRule">保存为新记录</button>
+          <button class="btn btn-ghost" id="resetRuleToDefault">恢复代码默认（5,4）</button>
+        </div>
+      </div>
+
+      <!-- 历史导入配置 -->
+      <div class="card" id="config-history">
+        <h2>历史导入配置 <span class="hint">已设默认项时，面板重新打开 / 页面刷新会自动选中该项；未设默认时使用最近一次记录</span></h2>
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>导入时间</th>
+              <th>别名</th>
+              <th>型号覆盖</th>
+              <th>采集项数</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody"></tbody>
+        </table>
+        </div>
+        <div id="historyEmpty" class="empty">暂无历史导入记录</div>
+        <div class="actions" style="margin-top:14px;">
+          <button class="btn btn-ghost" id="clearHistory">清空历史</button>
+        </div>
+      </div>
+
+      <!-- 配置表标准模板（原「通用设置」，按功能归属移入产品加工参数） -->
+      <div class="card" id="template">
+        <h2>配置表标准模板 <span class="hint">下载后按格式填写，即可在入口面板「导入配置表」中使用</span></h2>
+        <div class="tpl-box">
+          <div class="tpl-row">
+            <div class="tpl-icon">📄</div>
+            <div class="tpl-main">
+              <div class="tpl-name">配置表标准模板.xlsx <span class="tpl-size">（6 个型号工作表）</span></div>
+              <div class="tpl-desc">
+                包含 6 张型号工作表：<b>5500 / 5510 / 5520 / 5800 / 5810 / A0M1W</b>，每张表 7 列标准表头。
+                按型号分表填写采集编码，「虚拟码查询项」填「是」表示该行走虚拟码查询，「导出文件名称」用于生成导出文件名。
+              </div>
+              <div class="tpl-cols">
+                <code class="req" title="必填">导出文件编号1</code>
+                <code class="req" title="必填">采集编码</code>
+                <code class="opt">采集编码ID</code>
+                <code class="req" title="必填">虚拟码查询项</code>
+                <code class="opt">defaultMin</code>
+                <code class="opt">defaultMax</code>
+                <code class="req" title="必填">导出文件名称</code>
+              </div>
+            </div>
+          </div>
+          <div class="tpl-notice">
+            <div class="tpl-notice-title">⚠️ 使用须知</div>
+            <ul>
+              <li><b>表头不得修改</b>：7 列表头必须保持与模板一致，不得增删列、不得改名、不得调换列顺序，否则会导致导入识别失败。</li>
+              <li><b>型号必须分表</b>：不同型号的采集编码分别填写在对应的型号工作表中（5500/5510/5520/5800/5810/A0M1W），不得跨型号混填；若你的项目有其它型号，可按相同表头复制工作表并以型号命名。</li>
+              <li><b>必填项</b>：带 <b style="color:#b91c1c">★</b> 标记的 4 列为必填（<b>导出文件编号1</b>、<b>采集编码</b>、<b>虚拟码查询项</b>、<b>导出文件名称</b>），不能为空；其余列为选填。</li>
+              <li><b>虚拟码查询项</b>：该采集编码需要走虚拟码绑定查询时填「是」，否则留空或填「否」。</li>
+            </ul>
+          </div>
+          <div class="tpl-btn-row">
+            <button class="btn btn-primary" id="downloadTemplate">⬇ 下载标准模板</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 导出列配置（产品加工） -->
+      <div class="card" id="cols">
+        <h2>采集项导出列配置 <span class="hint">产品加工参数专属列配置，不影响装配实际</span></h2>
+        <div class="desc" style="font-size:12px;color:#6b7280;margin-bottom:8px;">
+          · 固定列（8 列，始终导出，不可取消）：产品条码 / 采集项名称 / 采集项 / 采集值 / 判定结果 / 采集日期 / 最小值 / 最大值<br>
+          · 虚拟码清单列（产品条码 / 元件编码 / 虚拟码）：固定导出<br>
+          · 可扩展列由后续代码新增（通过 extraColumns 注入），此页勾选/取消实时生效<br>
+          · 已设默认项：面板重新打开 / 页面刷新后自动选中该默认项（面板内手动切换优先于更早设置的默认项）<br>
+          · 不指定默认项时使用最近一次记录；没有历史记录时使用"代码原始默认"（固定列全导出 + 扩展列按代码默认值）
+        </div>
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>保存时间</th>
+              <th>别名</th>
+              <th>扩展列勾选</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="colsBody"></tbody>
+        </table>
+        </div>
+        <div id="colsEmpty" class="empty">暂无自定义列配置记录</div>
+        <div class="inline-add">
+          <label>新增列配置：</label>
+          别名 <input type="text" id="newColsAlias" placeholder="可选" style="flex:1;min-width:120px;">
+          <button class="btn btn-primary" id="addCols">保存当前设置为新记录</button>
+          <button class="btn btn-ghost" id="resetColsToDefault">恢复代码默认</button>
+        </div>
+        <div class="desc" style="font-size:12px;color:#9ca3af;margin-top:6px;">
+          说明："保存当前设置"即按面板当前勾选（或代码默认，若未加载过面板）生成一条新记录；可在"详情"中勾选/取消扩展列后直接保存。
+        </div>
+      </div>
+
+      <!-- 默认导出选项 -->
+      <div class="card">
+        <h2>默认导出选项 <span class="hint">进入页面时的默认状态，可在入口面板临时切换</span></h2>
+        <div class="field">
+          <label>默认导出规则</label>
+          <label class="chk"><input type="radio" name="exportMode" value="merge" checked> 同文件 ID 合并导出</label>
+          <label class="chk"><input type="radio" name="exportMode" value="split"> 按型号分开导出（文件名拼接型号）</label>
+        </div>
+        <div class="actions">
+          <button class="btn btn-primary" id="saveExport">保存</button>
+        </div>
+      </div>
+
+      <!-- 采集编码 ID 缓存 & 改动日志（原「通用设置」，按功能归属移入产品加工参数） -->
+      <div class="card" id="cache-log">
+        <h2>采集编码 ID 缓存 & 改动日志 <span class="hint">产品加工参数查询使用；缓存与业务页面域名绑定，切换域名后旧缓存自动全部失效清空，执行查询时重新拉取并缓存</span></h2>
+        <div class="row">
+          <div class="field">
+            <label>缓存归属域名</label>
+            <input type="text" id="cacheDomain" disabled>
+          </div>
+          <div class="field">
+            <label>ID 缓存条目数</label>
+            <input type="text" id="cacheCount" disabled>
+          </div>
+          <div class="field">
+            <label>日志条目数</label>
+            <input type="text" id="logCount" disabled>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="btn btn-ghost" id="viewLog">查看改动日志</button>
+          <button class="btn btn-ghost" id="exportLog">导出日志 CSV</button>
+          <button class="btn btn-danger" id="clearCache">清空 ID 缓存</button>
+          <button class="btn btn-danger" id="clearLog">清空日志</button>
+        </div>
+        <div class="detail" id="logDetail"><pre id="logPre"></pre></div>
+      </div>
+
+    </div><!-- /产品加工参数 -->
+
+    <!-- ===== 装配实际 ===== -->
+    <div class="page-pane" data-page-pane="asm">
+
+      <div class="page-section-hint">
+        本页配置仅对「装配实际」查询生效。目前支持装配实际查询的导出列自定义：默认 8 列固定导出，拓展列通过面板「表头精简」开关控制是否追加。
+      </div>
+
+      <!-- 导出列配置（装配实际） -->
+      <div class="card" id="asm-cols">
+        <h2>采集项导出列配置 <span class="hint">装配实际专属列配置，与产品加工参数互不影响</span></h2>
+        <div class="desc" style="font-size:12px;color:#6b7280;margin-bottom:8px;">
+          · 默认列（8 列，精简模式下始终导出）：条码 / 装配时间 / 原材料条码 / 物料编码 / 物料名称 / 装配数量 / 强制装配 / 替代装配<br>
+          · 拓展列（11 列）：执行作业 / 工艺 / 工艺描述 / 工作单元 / 设备编码 / 浆料当前状态 / 浆料选中状态 / 事件ID / 事件类型 / 请求类型 / 操作人<br>
+          · 面板「表头精简」开关默认开启（只导默认 8 列）；关闭后按此处勾选的拓展列追加导出；未勾选的拓展列不导出<br>
+          · 已设默认项：面板重新打开 / 页面刷新后自动选中该项；不指定默认时使用最近一次；无历史时使用"代码默认"（默认 8 列）
+        </div>
+        <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>保存时间</th>
+              <th>别名</th>
+              <th>拓展列勾选</th>
+              <th>状态</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="asmColsBody"></tbody>
+        </table>
+        </div>
+        <div id="asmColsEmpty" class="empty">暂无自定义列配置记录</div>
+        <div class="inline-add">
+          <label>新增列配置：</label>
+          别名 <input type="text" id="newAsmColsAlias" placeholder="可选" style="flex:1;min-width:120px;">
+          <button class="btn btn-primary" id="addAsmCols">保存当前设置为新记录</button>
+          <button class="btn btn-ghost" id="resetAsmColsToDefault">恢复代码默认</button>
+        </div>
+        <div class="desc" style="font-size:12px;color:#9ca3af;margin-top:6px;">
+          说明："保存当前设置"即按面板当前勾选（或代码默认，若未加载过面板）生成一条新记录；可在"详情"中勾选/取消拓展列后直接保存。
+        </div>
+      </div>
+
+    </div><!-- /装配实际 -->
+
+  </div><!-- /页面级设置 -->
+
+  <div class="footer-note">CALB MES 数据导出助手 v<span class="app-version">-</span> · 配置修改后立即生效，无需刷新页面</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<!-- 配置详情模态弹窗 -->
+<div class="modal-mask" id="configDetailModal">
+  <div class="modal">
+    <div class="modal-header">
+      <div>
+        <div class="modal-title" id="cdm-title">配置详情</div>
+        <div class="modal-meta" id="cdm-meta"></div>
+      </div>
+      <button class="modal-close" id="cdm-close" title="关闭 (Esc)">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="sheet-tabs" id="cdm-tabs"></div>
+      <div id="cdm-panes"></div>
+    </div>
+  </div>
+</div>
+
+<script src="options.js"></script>
+</body>
+</html>

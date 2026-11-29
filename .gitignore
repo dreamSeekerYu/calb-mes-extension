@@ -1,0 +1,38 @@
+# ===== 构建产物 =====
+dist/
+release/
+*.zip
+*.crx
+*.pem
+*.key
+
+# ===== 依赖 =====
+node_modules/
+package-lock.json
+
+# ===== 测试 / 调试临时文件 =====
+screenshots/
+回归测试截图/
+回归测试脚本/
+_dbg_*.js
+_diag_*.js
+_probe_*.js
+_repro*.js
+_tmp_*
+*.log
+*.tmp
+
+# ===== 系统 / 编辑器 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# 说明：.vscode/ 里只允许提交 settings/tasks/launch/extensions 四个文件，
+# 见 .gitignore 末尾的白名单；个人覆写文件忽略。
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json

@@ -1,0 +1,17 @@
+# 统一换行符，避免跨平台协作时整文件 diff
+* text=auto eol=lf
+
+# 二进制资源不参与换行转换与文本 diff
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.xlsx binary
+*.zip binary
+
+# 第三方压缩库标记为 vendored，折叠 diff
+lib/xlsx.mini.min.js linguist-vendored linglist-generated -diff
+
+# CHANGELOG 合并时不做冲突自动处理（避免静默丢版本）
+CHANGELOG.md merge=union
