@@ -56,6 +56,11 @@ function createZip(zipPath, entries) {
 
   for (const e of entries) {
     const nameBuf = Buffer.from(e.name, 'utf8');
+    // zip 规范：文件名以 UTF-8 编码时必须置通用位标记 bit 11(0x0800)。
+    // 此前固定写 0，Windows 资源管理器等按 CP437/GBK 解码，中文文件名
+    // （templates/配置表标准模板.xlsx）解压后变乱码，扩展按原路径 fetch 会 404，
+    // 表现为备用配置页「下载标准模板」不可用。
+    const zipFlags = /[^\x00-\x7f]/.test(e.name) ? 0x0800 : 0;
     const crc = crc32(e.data);
     const compressed = zlib.deflateRawSync(e.data, { level: 9 });
     const method = compressed.length < e.data.length ? 8 : 0; // 8=deflate, 0=store
@@ -65,7 +70,7 @@ function createZip(zipPath, entries) {
     const local = Buffer.alloc(30 + nameBuf.length);
     local.writeUInt32LE(0x04034b50, 0); // 签名
     local.writeUInt16LE(20, 4); // 版本
-    local.writeUInt16LE(0, 6); // 通用位标记
+    local.writeUInt16LE(zipFlags, 6); // 通用位标记
     local.writeUInt16LE(method, 8); // 压缩方法
     local.writeUInt16LE(dosTime(), 10); // 最后修改时间
     local.writeUInt16LE(dosDate(), 12); // 最后修改日期
@@ -84,7 +89,7 @@ function createZip(zipPath, entries) {
     cd.writeUInt32LE(0x02014b50, 0); // 签名
     cd.writeUInt16LE(20, 4); // 版本 made by
     cd.writeUInt16LE(20, 6); // 版本 needed
-    cd.writeUInt16LE(0, 8); // 通用位标记
+    cd.writeUInt16LE(zipFlags, 8); // 通用位标记（与本地文件头一致）
     cd.writeUInt16LE(method, 10); // 压缩方法
     cd.writeUInt16LE(dosTime(), 12); // 时间
     cd.writeUInt16LE(dosDate(), 14); // 日期

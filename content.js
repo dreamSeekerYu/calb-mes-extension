@@ -88,11 +88,15 @@
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
             color: #1f2937; font-size: 13px;
             display: none; flex-direction: column;
+            /* UI 统一基准：面板内所有 Tab 栏（项目切换 / 查询模式 / 配置方式）共用同一高度，
+               切换任意项目界面时观感一致；以后要调整高度只改这一处。 */
+            --calb-tab-h: 36px;
         }
         #panel.show { display: flex; }
         .hd {
             padding: 14px 18px; background: linear-gradient(135deg,#7c6afc,#5b4cf0);
             color: #fff; display: flex; justify-content: space-between; align-items: center;
+            flex: 0 0 auto;
         }
         .hd .title { font-size: 15px; font-weight: 600; flex: 1 1 auto; min-width: 0; margin-left: 2px; }
         .hd .hd-right { display: flex; gap: 8px; }
@@ -156,10 +160,12 @@
         .status.warn { background: #fef3c7; color: #92400e; }
         .status.err { background: #fef2f2; color: #dc2626; }
 
-        /* 模式Tab切换样式 */
+        /* 模式Tab切换样式（高度统一到 --calb-tab-h，与项目切换 Tab 一致） */
         .mode-tab-group {
             display:flex;
             gap:0;
+            /* +2px 为容器上下边框，保证内部 tab 项可视高度精确等于 --calb-tab-h */
+            height: calc(var(--calb-tab-h) + 2px);
             margin-bottom:10px;
             border-radius:8px;
             border:1px solid #ddd6fe;
@@ -167,7 +173,8 @@
         }
         .mode-tab-item {
             flex:1;
-            padding:10px 16px;
+            display:flex; align-items:center; justify-content:center;
+            height:100%; padding:0 16px; line-height:1;
             background:#fff;
             cursor:pointer;
             transition:all .2s;
@@ -498,17 +505,24 @@
         }
 
         /* ============ 项目切换 Tab（v5.0.0 新增，插件化多项目入口） ============ */
+        /* UI 统一：原 height:65px 为硬编码且未锁定 flex 收缩，而 tab 只有 36px 高，
+           底部空出约 20px 白边；各界面/窗口高度下观感不一致。
+           改为「统一变量 + 固定不收缩」：8px 上边距 + 36px tab + 1px 下边框 = 45px，
+           tab 底对齐（active 的 -1px 下边距正好盖住分隔线），
+           切换三个项目界面时 tab 栏高度恒定一致。 */
         .proj-tabs {
             display: flex; gap: 0; padding: 8px 12px 0;
             background: #fff; border-bottom: 1px solid #ede9fe;
             overflow-x: auto; overflow-y: hidden;
             scrollbar-width: none;
-            height: 65px;
+            flex: 0 0 auto;
+            height: calc(var(--calb-tab-h) + 9px);
+            align-items: flex-end;
         }
         .proj-tabs::-webkit-scrollbar { display: none; }
         .proj-tab {
             flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
-            gap: 6px; height: 36px; box-sizing: border-box;
+            gap: 6px; height: var(--calb-tab-h); box-sizing: border-box;
             padding: 0 16px; margin-right: 4px; margin-bottom: -1px;
             font-size: 13px; font-weight: 500; color: #6b7280; line-height: 1;
             background: #faf8ff; border: 1px solid transparent; border-bottom: none;
@@ -658,10 +672,10 @@
                     </span>
                 </div>
 
-                <!-- 配置方式Tab切换：互斥 -->
-                <div class="config-mode-tabs" style="display:flex;border-radius:8px;overflow:hidden;margin-bottom:8px;border:1px solid #e5e7eb;">
-                    <div class="config-mode-tab active" data-config-mode="import" style="flex:1;text-align:center;padding:8px 0;font-size:12px;font-weight:500;cursor:pointer;background:linear-gradient(135deg,#7c6afc,#5b4cf0);color:white;">📂 导入配置表</div>
-                    <div class="config-mode-tab" data-config-mode="manual" style="flex:1;text-align:center;padding:8px 0;font-size:12px;font-weight:500;cursor:pointer;background:white;color:#6b7280;">⌨️ 手动输入编码</div>
+                <!-- 配置方式Tab切换：互斥（高度统一到 --calb-tab-h，与其它 Tab 栏一致） -->
+                <div class="config-mode-tabs" style="display:flex;height:calc(var(--calb-tab-h) + 2px);border-radius:8px;overflow:hidden;margin-bottom:8px;border:1px solid #e5e7eb;">
+                    <div class="config-mode-tab active" data-config-mode="import" style="flex:1;display:flex;align-items:center;justify-content:center;height:100%;padding:0;font-size:12px;font-weight:500;cursor:pointer;background:linear-gradient(135deg,#7c6afc,#5b4cf0);color:white;">📂 导入配置表</div>
+                    <div class="config-mode-tab" data-config-mode="manual" style="flex:1;display:flex;align-items:center;justify-content:center;height:100%;padding:0;font-size:12px;font-weight:500;cursor:pointer;background:white;color:#6b7280;">⌨️ 手动输入编码</div>
                 </div>
 
                 <!-- 配置导入模式区域 -->
